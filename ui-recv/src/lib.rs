@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use nsh_base::tooltip;
+use nsh_base::{select, tooltip, SelectEntry, SelectItem};
 use nsh_core::desktop::{QuitMode, WindowAttributes};
 use nsh_core::element::desktop::{
     main_window, quit, set_quit_mode, set_tray, tray, window as app_window, MenuItem,
@@ -21,6 +21,7 @@ use krdp_audio_relay_core::config::{
     UiConfig, MAX_BUFFER_MS, MIN_BUFFER_MS,
 };
 use krdp_audio_relay_core::{ReceiverHandle, ReceiverStatus};
+use krdp_audio_relay_core::i18n::{normalize_ui_language, ui_language_name, UI_LANGUAGES};
 
 // Embedded as a data URI: NSH's Linux tray loader does not resolve `asset:`
 // paths, while `data:` sources work on every desktop backend.
@@ -34,11 +35,7 @@ fn native(registry: &mut Registry) {
 }
 
 fn tr(lang: &str, zh: &'static str, en: &'static str) -> &'static str {
-    if lang == "en" {
-        en
-    } else {
-        zh
-    }
+    krdp_audio_relay_core::i18n::ui_text(lang, zh, en)
 }
 
 fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl IntoElement {
@@ -150,49 +147,70 @@ fn btn<F: Fn() + 'static>(
         )
 }
 
-fn lang_button(label: &'static str, code: &'static str, lang: Signal<String>) -> impl IntoElement {
-    view()
-        .flex_shrink_0()
-        .justify_center()
-        .min_w(px(if code == "en" { 72.0 } else { 56.0 }))
-        .min_h(px(30.0))
-        .px_4()
-        .py_1()
-        .rounded(px(4.0))
-        .bg(move || {
-            if lang.get() == code {
-                rgb(0x2563eb)
-            } else {
-                rgb(0x2a2a33)
-            }
-        })
-        .on_press(move || {
-            if lang.get() != code {
-                lang.set(code.to_string());
-                let _ = save_json(
-                    &ui_config_path(),
-                    &UiConfig {
-                        language: code.to_string(),
-                    },
-                );
-            }
-        })
-        .child(
-            text(label)
-                .text_sm()
-                .text_color(rgb(0xffffff))
-                .whitespace_nowrap(),
+fn language_select(lang: Signal<String>, lang_flip: Signal<bool>) -> impl IntoElement {
+    select()
+        .items(
+            UI_LANGUAGES
+                .iter()
+                .map(|&(code, name)| SelectItem::new(code, name))
+                .collect::<Vec<_>>(),
         )
-}
-
-fn lang_switch(lang: Signal<String>) -> impl IntoElement {
-    view()
-        .flex_shrink_0()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .child(lang_button("中文", "zh", lang))
-        .child(lang_button("English", "en", lang))
+        .value(move || Some(lang.get().into()))
+        .on_change(move |next: &Option<SharedString>| {
+            if let Some(v) = next {
+                let next_code = v.to_string();
+                if let Some(code) = normalize_ui_language(&next_code) {
+                    if lang.get() != code {
+                        lang.set(code.to_string());
+                        lang_flip.set(!lang_flip.get());
+                    }
+                    let _ = save_json(
+                        &ui_config_path(),
+                        &UiConfig {
+                            language: code.to_string(),
+                            language_explicit: true,
+                        },
+                    );
+                }
+            }
+        })
+        .accessibility_label("Language")
+        .offset(px(4.0))
+        .popup_style(|s| {
+            s.p_1()
+                .rounded_lg()
+                .border_1()
+                .border_color(rgb(0x34343f))
+                .bg(rgb(0x1f1f26))
+                .text_color(rgb(0xe6e6ea))
+        })
+        .render_item(|item: &SelectEntry| {
+            view()
+                .flex_row()
+                .items_center()
+                .px_2()
+                .py_1()
+                .child(text(item.title.clone()).text_sm().text_color(rgb(0xe6e6ea)))
+        })
+        .trigger(
+            view()
+                .flex_shrink_0()
+                .w(px(112.0))
+                .h(px(30.0))
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .px_3()
+                .rounded(px(4.0))
+                .bg(rgb(0x2a2a33))
+                .child(
+                    text(move || ui_language_name(lang.get().as_str()))
+                        .text_sm()
+                        .text_color(rgb(0xffffff))
+                        .whitespace_nowrap(),
+                )
+                .child(text("▾").text_sm().text_color(rgb(0x9a9aa5))),
+        )
 }
 
 fn about_button(lang: Signal<String>, about_open: Signal<bool>) -> impl IntoElement {
@@ -330,6 +348,15 @@ fn about_page(
                         ))
                         .child(about_row(
                             lang,
+                            "许可证",
+                            "License",
+                            text("MIT OR Apache-2.0")
+                                .text_sm()
+                                .text_color(rgb(0xe6e6ea))
+                                .whitespace_nowrap(),
+                        ))
+                        .child(about_row(
+                            lang,
                             "功能说明",
                             "Description",
                             text(move || {
@@ -364,7 +391,8 @@ pub fn App() -> impl IntoElement {
     let about_open = signal(false);
 
     let ui_cfg = load_json_or_default::<UiConfig>(&ui_config_path());
-    let lang = signal(ui_cfg.language().to_string());
+    let lang = signal(ui_cfg.startup_language().to_string());
+    let lang_flip = signal(false);
 
     let initial_rx = load_json_or_default::<ReceiverConfig>(&receiver_config_path());
     let rx_host = signal(initial_rx.host.clone());
@@ -699,8 +727,8 @@ pub fn App() -> impl IntoElement {
                                     .flex_row()
                                     .items_center()
                                     .gap_2()
-                                    .child(about_button(lang, about_open))
-                                    .child(lang_switch(lang)),
+                                    .child(language_select(lang, lang_flip))
+                                    .child(about_button(lang, about_open)),
                             ),
                     )
                     .child(receiver_card)
@@ -724,16 +752,14 @@ pub fn App() -> impl IntoElement {
     // text changes on Linux can keep stale flex-height/width metrics and clip
     // text).
     let content = move || {
-        let zh_ui = build_ui.clone();
-        let en_ui = build_ui.clone();
+        let build_for_lang = build_ui.clone();
         when(move || about_open.get(), move || {
             about_page(lang, about_open, "接收端 GUI", "Receiver GUI")
         })
         .otherwise(move || {
-            let zh_now = zh_ui.clone();
-            let en_now = en_ui.clone();
-            when(move || lang.get() != "en", move || zh_now())
-                .otherwise(move || en_now())
+            let first = build_for_lang.clone();
+            let second = build_for_lang.clone();
+            when(move || lang_flip.get(), move || first()).otherwise(move || second())
         })
     };
 

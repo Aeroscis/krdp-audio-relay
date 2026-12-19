@@ -10,6 +10,7 @@
 
 pub mod codec;
 pub mod config;
+pub mod i18n;
 pub mod ipc;
 pub mod protocol;
 #[cfg(target_os = "linux")]

@@ -150,30 +150,37 @@ impl ReceiverConfig {
     }
 }
 
-/// Minimal shared UI preferences (currently only the UI language).
+/// Minimal shared UI preferences.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct UiConfig {
-    /// `"zh"` (default) or `"en"`.
+    /// Saved UI language code (`zh`, `en`, `ja`, `de`, `fr`, `it`, `es`, `ko`).
     pub language: String,
+    /// Whether the user explicitly picked a language in the GUI. When false
+    /// (fresh install or migrated legacy `ui.json`) the language is detected
+    /// from the system locale on startup.
+    pub language_explicit: bool,
 }
 
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            language: "zh".to_string(),
+            language: String::new(),
+            language_explicit: false,
         }
     }
 }
 
 impl UiConfig {
-    /// `"en"` for English, `"zh"` for everything else.
-    pub fn language(&self) -> &'static str {
-        if self.language.eq_ignore_ascii_case("en") {
-            "en"
-        } else {
-            "zh"
+    /// Language to use when starting a GUI: an explicitly saved supported
+    /// language wins; otherwise auto-detect from the system locale.
+    pub fn startup_language(&self) -> &'static str {
+        if self.language_explicit {
+            if let Some(code) = crate::i18n::normalize_ui_language(&self.language) {
+                return code;
+            }
         }
+        crate::i18n::detect_ui_language()
     }
 }
 

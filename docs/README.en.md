@@ -19,8 +19,10 @@ Both GUIs follow KRdp's monitor theme (KRdp's desktop entry `org.kde.krdpserver.
 icon: dark monitor bezel + blue screen + white connection dots); our versions replace the screen content
 with a white audio waveform — close in theme but not a copy — and differ by screen colour and top-right
 badge: blue screen + small speaker badge (3 sound waves) for the sender, teal screen + small headphones
-badge for the receiver. Both have a **Chinese / English language switch** in the top-right corner (the choice
-is saved to `~/.config/krdp-audio-relay/ui.json`; the window title follows it). The window title matches
+badge for the receiver. Both have a **language dropdown** in the top-right corner offering, in order,
+中文, English, 日本語, Deutsch, Français, Italiano, Español, 한국어. Unless the user has picked a language
+explicitly, the startup language is detected from the system locale (`LANG`/`LC_ALL`/`LANGUAGE`); an explicit
+choice is saved to `~/.config/krdp-audio-relay/ui.json` and the window title follows it. The window title matches
 the big heading at the top-left of the content: `KRdp Audio Relay · 发送端` / `KRdp Audio Relay · 接收端`
 (English `KRdp Audio Relay · Sender` / `KRdp Audio Relay · Receiver`).
 
@@ -180,10 +182,11 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   only on the headless CLI for tests/advanced use).
 * Shows only the connection state and latency (playout buffer + output device, refreshed every second);
   no frame counts, byte counts, queue or other internal counters.
-* The top-right 中文 / English switch updates the window title, UI text and tray menu.
-* The top-right "关于 / About" button opens an About page showing the software version
+* The top-right language dropdown (left of the About button) supports 中文, English, 日本語, Deutsch, Français,
+  Italiano, Español, 한국어 and updates the window title, UI text and tray menu.
+* The rightmost top-right "关于 / About" button opens an About page showing the software version
   (`v0.1.0 · Receiver GUI`), project URL `https://github.com/Aeroscis/krdp-audio-relay`, UI
-  framework, transport protocol and description, with Back / Close buttons.
+  framework, transport protocol, license (MIT OR Apache-2.0) and description, with Back / Close buttons.
 * Contains no sender-side configuration or daemon control.
 
 **Sender config GUI (`krdp-audio-relay-send-gui`, Linux only)**
@@ -191,7 +194,7 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   "Show main window / Quit"; closing the window only hides it to the tray, quit from the tray menu; quitting
   the GUI does not stop the daemon). The install script also installs its autostart entry
   `krdp-audio-relay-send-gui.desktop`. The top-right
-  Chinese / English switch updates the window title and UI text.
+  language dropdown offers the same eight languages (auto-selected from locale at startup) and updates the window title and UI text.
 * All editable settings are shown: capture source, listen address, listen port, codec (Combobox:
   Opus / PCM s16le) and Opus bitrate; each label has a `?` hover tooltip.
 * **Start / stop sender button**: shows "启动发送端 / Start sender" while the daemon is not running;
@@ -204,9 +207,9 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   port/bind immediately, applies source/codec to new connections); with the daemon stopped it writes the file.
 * Status rows show only listen address / receiver connection / latency (reported by the receiver via
   `STATS`) — no frame/byte counters.
-* The top-right "关于 / About" button (left of the language switch) opens an About page showing the
-  software version (`v0.1.0 · Sender config GUI`), project URL, UI framework, transport protocol
-  and description, with Back / Close buttons.
+* The rightmost top-right "关于 / About" button (the language dropdown is to its left) opens an About page
+  showing the software version (`v0.1.0 · Sender config GUI`), project URL, UI framework, transport
+  protocol, license (MIT OR Apache-2.0) and description, with Back / Close buttons.
 * Fully decoupled from the receiver GUI: with both running there are three independent processes
   (daemon + send-gui + recv-gui); a Linux local loopback test should start all three (or use the headless
   CLI in place of recv-gui).

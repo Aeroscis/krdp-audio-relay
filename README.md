@@ -16,8 +16,9 @@ Linux 端把某个音频输出设备（推荐常驻虚拟 sink）的声音以 Op
 两个 GUI 图标沿用 KRdp 的显示器主题（KRdp 的桌面入口 `org.kde.krdpserver.desktop` 使用 `krfb` 图标：
 深色显示器边框 + 蓝色屏幕 + 白色连接点）；我们的版本把屏幕内容换成白色音频波形，保持主题相近但
 不照搬：发送端蓝色屏幕 + 右上角小喇叭角标（3 道声波），接收端青绿色屏幕 + 右上角小耳机角标。
-界面为**中 / 英文可切换**（窗口右上角，选择保存到
-`~/.config/krdp-audio-relay/ui.json`，窗口标题随之切换）；窗口标题与正文左上角大标题一致，格式为
+界面语言是窗口右上角的**下拉框**，按顺序提供 中文、English、日本語、Deutsch、Français、Italiano、
+Español、한국어 8 种；未手动选择过时启动按系统 locale 自动选择（`LANG`/`LC_ALL`/`LANGUAGE`），手动选择保存到
+`~/.config/krdp-audio-relay/ui.json`（并标记为用户显式选择），窗口标题随之切换；窗口标题与正文左上角大标题一致，格式为
 `KRdp Audio Relay · 发送端` / `KRdp Audio Relay · 接收端`（英文 `KRdp Audio Relay · Sender` / `· Receiver`）。
 
 ```
@@ -164,15 +165,16 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
   `~/.config/krdp-audio-relay/receiver.json`。
 * **不提供输出设备填写**：声音固定播放到系统默认输出设备（`--output` 只保留在无头 CLI 里供测试/高级用途）。
 * 只显示连接状态与延迟（播放缓冲 + 输出设备延迟，每 1 s 刷新）；不显示帧数、字节数、队列等内部计数。
-* 右上角可切换 中文 / English；窗口标题、界面文字、托盘菜单与窗口图标随语言设置。
-* 右上角有“关于 / About”按钮：关于页显示软件版本号（`v0.1.0 · 接收端 GUI`）、项目地址
-  `https://github.com/Aeroscis/krdp-audio-relay`、界面框架、传输协议和功能说明，带“返回 / 关闭”。
+* 右上角语言下拉框（在“关于”按钮左侧）支持 中文、English、日本語、Deutsch、Français、Italiano、Español、한국어；
+  窗口标题、界面文字、托盘菜单与窗口图标随语言设置。
+* 右上角最右侧是“关于 / About”按钮：关于页显示软件版本号（`v0.1.0 · 接收端 GUI`）、项目地址
+  `https://github.com/Aeroscis/krdp-audio-relay`、界面框架、传输协议、许可证（MIT OR Apache-2.0）和功能说明，带“返回 / 关闭”。
 * 不包含任何发送端配置 / daemon 控制功能。
 
 **发送端配置 GUI（`krdp-audio-relay-send-gui`，仅 Linux）**
 * 独立托盘常驻进程（蓝色图标；左键显示主窗口，托盘菜单含“显示主窗口 / 退出”；关闭窗口只隐藏到托盘，
   退出请用托盘菜单；退出 GUI 不影响 daemon）。安装脚本同时安装其自启动项 `krdp-audio-relay-send-gui.desktop`。
-  右上角可切换 中文 / English，窗口标题随之切换。
+  右上角语言下拉框支持上述 8 种语言（启动按 locale 自动选择），窗口标题随之切换。
 * 所有可改设置都显示在表单里：采集源、监听地址、监听端口、编码（Combobox：Opus / PCM s16le）、Opus 码率；
   每项旁边有 `?` 悬停 tooltip 说明。
 * **启动 / 停止发送端按钮**：daemon 未运行时显示“启动发送端”，点击先保存当前表单再拉起
@@ -182,8 +184,8 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * `保存并应用` 在所有设置项下方最右侧，保存整份配置：daemon 运行中优先走 Unix socket `set_config`
   （重写 `sender.json`、端口/bind 立即重绑、采集源/编码对新连接生效）；daemon 未运行则直接写文件。
 * 状态区只显示：监听地址 / 接收端连接 / 延迟（接收端上报，来自接收端的 `STATS`）——不显示发送帧数/字节数。
-* 右上角有“关于 / About”按钮（在语言切换左侧）：关于页显示软件版本号（`v0.1.0 · 发送端配置 GUI`）、
-  项目地址、界面框架、传输协议和功能说明，带“返回 / 关闭”。
+* 右上角最右侧是“关于 / About”按钮（语言下拉框在其左侧）：关于页显示软件版本号（`v0.1.0 · 发送端配置 GUI`）、
+  项目地址、界面框架、传输协议、许可证（MIT OR Apache-2.0）和功能说明，带“返回 / 关闭”。
 * 与接收端 GUI 完全解耦：两者都在时是三个独立进程（daemon + send-gui + recv-gui），
   Linux 本地回环测试应同时启动这三个（或无头 CLI 替换 recv-gui）。
 
