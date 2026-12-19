@@ -9,8 +9,10 @@ use std::process::Command;
 use std::time::Duration;
 
 use nsh_base::{select, tooltip, SelectEntry, SelectItem};
-use nsh_core::desktop::WindowAttributes;
-use nsh_core::element::desktop::window as app_window;
+use nsh_core::desktop::{QuitMode, WindowAttributes};
+use nsh_core::element::desktop::{
+    main_window, quit, set_quit_mode, set_tray, tray, window as app_window, MenuItem,
+};
 use nsh_core::element::input;
 use nsh_core::prelude::*;
 
@@ -19,6 +21,10 @@ use krdp_audio_relay_core::config::{
     UiConfig, MAX_BITRATE, MIN_BITRATE,
 };
 use krdp_audio_relay_core::ipc::{self, IpcRequest};
+
+// Embedded as PNG (data URI): NSH 0.9 Linux treats SVG tray icons as a
+// monochrome template and paints them solid white/black.
+const SENDER_TRAY_ICON: &str = "data:image/png;base64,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";
 
 /// UI set registered with NSH and exposed to TSX as
 /// `org.aeroscis.krdpaudio.sender/native`.
@@ -346,6 +352,10 @@ fn stop_sender() -> Result<(), String> {
 
 #[component]
 pub fn App() -> impl IntoElement {
+    // Stay alive in the system tray when the window is closed.
+    set_quit_mode(QuitMode::Explicit);
+    let shown = signal(true);
+
     let ui_cfg = load_json_or_default::<UiConfig>(&ui_config_path());
     let lang = signal(ui_cfg.language().to_string());
 
@@ -405,6 +415,28 @@ pub fn App() -> impl IntoElement {
                 tx_error.set(String::new());
             }
         }
+    });
+
+    // Tray icon + localized menu; re-registered when the language changes.
+    effect(move || {
+        let l = lang.get();
+        set_tray(
+            tray()
+                .icon(SENDER_TRAY_ICON)
+                .tooltip("KRdp Audio Relay Sender")
+                .on_click(move |_| {
+                    shown.set(true);
+                    main_window().focus();
+                })
+                .menu([
+                    MenuItem::new(tr(l.as_str(), "显示主窗口", "Show main window")).on_select(move || {
+                        shown.set(true);
+                        main_window().focus();
+                    }),
+                    MenuItem::separator(),
+                    MenuItem::new(tr(l.as_str(), "退出", "Quit")).on_select(quit),
+                ]),
+        );
     });
 
     let build_ui = move || {
@@ -945,6 +977,7 @@ pub fn App() -> impl IntoElement {
     // the user shrink it smaller (which clips labels/footer). It can still be
     // enlarged freely.
     let mut attrs = WindowAttributes::default();
+    attrs.close_on_press = Some(false);
     attrs.min_size = Some(Some(size(px(660.0), px(700.0))));
 
     app_window()
@@ -956,5 +989,7 @@ pub fn App() -> impl IntoElement {
             )
         })
         .attributes(attrs)
+        .open(shown)
+        .on_close_press(move |_| shown.set(false))
         .content(content)
 }

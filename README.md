@@ -55,7 +55,7 @@ ui-recv/                            NSH 接收端 GUI（Windows / Linux）：托
 ui-send/                            NSH 发送端配置 GUI（Linux）：只通过 IPC 控制 daemon
 contrib/pipewire/50-krdp-audio-relay.conf PipeWire 虚拟 sink 配置
 contrib/systemd/krdp-audio-relayd.service systemd 用户服务
-contrib/autostart/krdp-audio-relay-recv-gui.desktop Linux 桌面自启动（接收端托盘）
+contrib/autostart/                  Linux 桌面自启动（发送端 / 接收端托盘）
 contrib/applications/              两个 GUI 的 .desktop 入口（图标/窗口匹配用）
 contrib/icons/                     发送端/接收端 PNG + SVG 图标
 contrib/install-linux.sh            Linux 用户级一键安装脚本
@@ -119,7 +119,7 @@ libopus）、`gtk4`（NSH Linux 后端）。当前 Arch 机器上这些都已具
 脚本会：构建并安装 `krdp-audio-relayd`、`krdp-audio-relay-recv`、`krdp-audio-relay-recv-gui`、
 `krdp-audio-relay-send-gui` 到 `~/.local/bin`；
 把 `50-krdp-audio-relay.conf` 装到 `~/.config/pipewire/pipewire.conf.d/`；安装并启用用户服务
-`krdp-audio-relayd.service`；安装桌面自启动项 `krdp-audio-relay-recv-gui.desktop`、两个 `.desktop` 入口和图标；
+`krdp-audio-relayd.service`；安装桌面自启动项 `krdp-audio-relay-recv-gui.desktop`、`krdp-audio-relay-send-gui.desktop`、两个 `.desktop` 入口和图标；
 如果当前 PipeWire 还没有
 `krdp_audio_relay` sink，则用 `pactl load-module module-null-sink` 立即加载（下次登录由 PipeWire 配置持久生效）。
 
@@ -135,7 +135,7 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 
 # 3) 在 Plasma 音量/混音器里把要转发的声音路由到 “KRdp Audio Relay (Remote)”
 
-# 4) 进程 2：发送端配置 GUI（Linux，独立前台窗口；关闭它不影响 daemon）
+# 4) 进程 2：发送端配置 GUI（Linux，托盘常驻；关闭窗口隐藏到托盘，退出托盘菜单；退出不影响 daemon）
 ./ui-send/target/debug/krdp-audio-relay-send-gui
 
 # 5) 进程 3：接收端 GUI（Windows / Linux，带托盘；本机回环用 127.0.0.1:47800）
@@ -168,7 +168,9 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * 不包含任何发送端配置 / daemon 控制功能。
 
 **发送端配置 GUI（`krdp-audio-relay-send-gui`，仅 Linux）**
-* 独立前台进程（关闭窗口即退出，不常驻托盘）。右上角可切换 中文 / English，窗口标题随之切换。
+* 独立托盘常驻进程（蓝色图标；左键显示主窗口，托盘菜单含“显示主窗口 / 退出”；关闭窗口只隐藏到托盘，
+  退出请用托盘菜单；退出 GUI 不影响 daemon）。安装脚本同时安装其自启动项 `krdp-audio-relay-send-gui.desktop`。
+  右上角可切换 中文 / English，窗口标题随之切换。
 * 所有可改设置都显示在表单里：采集源、监听地址、监听端口、编码（Combobox：Opus / PCM s16le）、Opus 码率；
   每项旁边有 `?` 悬停 tooltip 说明。
 * **启动 / 停止发送端按钮**：daemon 未运行时显示“启动发送端”，点击先保存当前表单再拉起

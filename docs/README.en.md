@@ -63,7 +63,7 @@ ui-recv/                            NSH receiver GUI (Windows / Linux): tray + r
 ui-send/                            NSH sender config GUI (Linux): talks to the daemon over IPC only
 contrib/pipewire/50-krdp-audio-relay.conf PipeWire virtual sink config
 contrib/systemd/krdp-audio-relayd.service systemd user service
-contrib/autostart/krdp-audio-relay-recv-gui.desktop Linux desktop autostart (receiver tray)
+contrib/autostart/                  Linux desktop autostart (sender / receiver tray entries)
 contrib/applications/               .desktop entries for both GUIs (icons / window matching)
 contrib/icons/                      sender/receiver PNG + SVG icons
 contrib/install-linux.sh            one-shot per-user Linux install script
@@ -128,8 +128,8 @@ present on the current Arch machine.
 The script builds and installs `krdp-audio-relayd`, `krdp-audio-relay-recv`,
 `krdp-audio-relay-recv-gui` and `krdp-audio-relay-send-gui` into
 `~/.local/bin`; installs `50-krdp-audio-relay.conf` into `~/.config/pipewire/pipewire.conf.d/`; installs and
-enables the user service `krdp-audio-relayd.service`; installs the desktop autostart entry
-`krdp-audio-relay-recv-gui.desktop`, both `.desktop` application entries and the icons; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
+enables the user service `krdp-audio-relayd.service`; installs the desktop autostart entries
+`krdp-audio-relay-recv-gui.desktop` and `krdp-audio-relay-send-gui.desktop`, both `.desktop` application entries and the icons; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
 immediately with `pactl load-module module-null-sink` (the PipeWire config makes it persistent from
 the next login on).
 
@@ -146,7 +146,7 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 
 # 3) In the Plasma volume mixer, route the audio you want to forward to "KRdp Audio Relay (Remote)"
 
-# 4) Process 2: sender config GUI (Linux, separate foreground window; closing it does not stop the daemon)
+# 4) Process 2: sender config GUI (Linux, tray-resident; closing hides to tray, quit from tray menu; exiting does not stop the daemon)
 ./ui-send/target/debug/krdp-audio-relay-send-gui
 
 # 5) Process 3: receiver GUI (Windows / Linux, with tray; use 127.0.0.1:47800 for local loopback)
@@ -184,7 +184,10 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
 * Contains no sender-side configuration or daemon control.
 
 **Sender config GUI (`krdp-audio-relay-send-gui`, Linux only)**
-* Separate foreground process (closing the window exits it; it does not live in the tray). The top-right
+* Separate tray-resident process (blue icon; left click shows the main window, the tray menu has
+  "Show main window / Quit"; closing the window only hides it to the tray, quit from the tray menu; quitting
+  the GUI does not stop the daemon). The install script also installs its autostart entry
+  `krdp-audio-relay-send-gui.desktop`. The top-right
   Chinese / English switch updates the window title and UI text.
 * All editable settings are shown: capture source, listen address, listen port, codec (Combobox:
   Opus / PCM s16le) and Opus bitrate; each label has a `?` hover tooltip.

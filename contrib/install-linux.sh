@@ -37,6 +37,7 @@ install -m 755 "${REPO}/target/release/krdp-audio-relay-recv" "${BIN_DIR}/krdp-a
 install -m 644 "${REPO}/contrib/pipewire/50-krdp-audio-relay.conf" "${PW_DIR}/50-krdp-audio-relay.conf"
 install -m 644 "${REPO}/contrib/systemd/krdp-audio-relayd.service" "${UNIT_DIR}/krdp-audio-relayd.service"
 install -m 644 "${REPO}/contrib/autostart/krdp-audio-relay-recv-gui.desktop" "${AUTOSTART_DIR}/krdp-audio-relay-recv-gui.desktop"
+install -m 644 "${REPO}/contrib/autostart/krdp-audio-relay-send-gui.desktop" "${AUTOSTART_DIR}/krdp-audio-relay-send-gui.desktop"
 install -m 644 "${REPO}/contrib/applications/org.aeroscis.krdpaudio.sender.desktop" "${APP_DIR}/org.aeroscis.krdpaudio.sender.desktop"
 install -m 644 "${REPO}/contrib/applications/org.aeroscis.krdpaudio.receiver.desktop" "${APP_DIR}/org.aeroscis.krdpaudio.receiver.desktop"
 install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.sender.png" "${ICON_DIR}/krdp-audio-relay-sender.png"
