@@ -128,6 +128,31 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
     let config_path = opts.config_path.clone();
     let socket_path = opts.socket_path.clone();
 
+    // Refuse to start when another daemon already owns the TCP port. Do this
+    // before touching the control socket: a duplicate launch (for example a
+    // second click on a launcher button) must never unlink a running daemon's
+    // socket and leave its GUI stuck at "not running".
+    match TcpListener::bind((config.bind.as_str(), config.port)) {
+        Ok(listener) => drop(listener),
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            anyhow::bail!(
+                "监听 {}:{} 失败: {e}（端口已被占用，可能已有 krdp-audio-relayd 在运行）",
+                config.bind,
+                config.port
+            );
+        }
+        Err(e) => {
+            return Err(e).with_context(|| format!("监听 {}:{} 失败", config.bind, config.port));
+        }
+    }
+    // Never remove or take over a control socket that still answers.
+    if std::os::unix::net::UnixStream::connect(&socket_path).is_ok() {
+        anyhow::bail!(
+            "krdp-audio-relayd 已在运行（控制 socket {} 可连接）",
+            socket_path.display()
+        );
+    }
+
     // Control socket for the UI frontend.
     let _ = std::fs::remove_file(&socket_path);
     if let Some(parent) = socket_path.parent() {
