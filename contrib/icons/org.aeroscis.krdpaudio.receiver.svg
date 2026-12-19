@@ -1,16 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bezel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3d42"/>
+      <stop offset="1" stop-color="#1f2124"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#2dd4bf"/>
       <stop offset="1" stop-color="#0d9488"/>
     </linearGradient>
+    <linearGradient id="stand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8dfe2"/>
+      <stop offset="1" stop-color="#b4bec4"/>
+    </linearGradient>
   </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
-  <path d="M42 106h30l46-36v116l-46-36H42z" fill="#ffffff"/>
-  <path d="M144 94c14 14 14 54 0 68" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
-  <path d="M165 76c25 25 25 79 0 104" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" opacity="0.9"/>
-  <circle cx="204" cy="52" r="30" fill="#ffffff"/>
-  <path d="M191 57v-5c0-7 5-13 13-13s13 6 13 13v5" fill="none" stroke="#0f766e" stroke-width="4" stroke-linecap="round"/>
-  <rect x="188" y="53" width="7" height="13" rx="3" fill="#0f766e"/>
-  <rect x="213" y="53" width="7" height="13" rx="3" fill="#0f766e"/>
+  <rect x="102" y="198" width="52" height="28" fill="url(#stand)"/>
+  <rect x="64" y="220" width="128" height="16" rx="8" fill="url(#stand)"/>
+  <rect x="14" y="22" width="228" height="184" rx="18" fill="url(#bezel)"/>
+  <rect x="28" y="36" width="200" height="156" rx="6" fill="url(#screen)"/>
+  <g fill="#ffffff">
+    <rect x="72" y="102" width="12" height="36" rx="6"/>
+    <rect x="92" y="84" width="12" height="72" rx="6"/>
+    <rect x="112" y="66" width="12" height="108" rx="6"/>
+    <rect x="132" y="78" width="12" height="84" rx="6"/>
+    <rect x="152" y="92" width="12" height="56" rx="6"/>
+    <rect x="172" y="106" width="12" height="28" rx="6"/>
+  </g>
+  <circle cx="208" cy="52" r="28" fill="#ffffff"/>
+  <path d="M196 55v-4c0-6 5-11 12-11s12 5 12 11v4" fill="none" stroke="#0f766e" stroke-width="4" stroke-linecap="round"/>
+  <rect x="190" y="51" width="8" height="14" rx="3" fill="#0f766e"/>
+  <rect x="218" y="51" width="8" height="14" rx="3" fill="#0f766e"/>
 </svg>
