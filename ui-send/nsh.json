@@ -8,7 +8,13 @@
   "root": "App",
   "window": {
     "title": "KRdp Audio Relay · 发送端",
-    "defaultSize": { "width": 660, "height": 660 },
-    "minSize": { "width": 540, "height": 520 }
+    "defaultSize": {
+      "width": 660,
+      "height": 660
+    },
+    "minSize": {
+      "width": 540,
+      "height": 620
+    }
   }
 }

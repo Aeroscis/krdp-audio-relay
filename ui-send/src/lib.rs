@@ -43,7 +43,12 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
         .bg(rgb(0x34343f))
         .items_center()
         .justify_center()
-        .child(text("?").text_xs().text_color(rgb(0xffffff)))
+        .child(
+            text("?")
+                .text_xs()
+                .text_color(rgb(0xffffff))
+                .whitespace_nowrap(),
+        )
         .tooltip(
             tooltip()
                 .placement(Placement::Top)
@@ -72,13 +77,22 @@ fn labeled(
     view()
         .w_full()
         .gap_1()
+        .flex_shrink_0()
         .child(
             view()
                 .w_full()
+                .min_h(px(22.0))
+                .flex_shrink_0()
                 .flex_row()
                 .items_center()
                 .gap_1()
-                .child(text(move || tr(lang.get().as_str(), zh, en)).text_xs().text_color(rgb(0x9a9aa5)))
+                .child(
+                    text(move || tr(lang.get().as_str(), zh, en))
+                        .text_xs()
+                        .text_color(rgb(0x9a9aa5))
+                        .whitespace_nowrap()
+                        .flex_shrink_0(),
+                )
                 .child(help_tip(lang, help_zh, help_en)),
         )
         .child(control)
@@ -96,6 +110,8 @@ fn text_input(value: Signal<String>, placeholder: &'static str) -> impl IntoElem
         .bg(rgb(0x141418))
         .text_color(rgb(0xe6e6ea))
         .placeholder_color(rgb(0x62626f))
+        .min_h(px(36.0))
+        .flex_shrink_0()
         .px_3()
         .py_2()
         .text_sm()
@@ -109,6 +125,9 @@ fn btn<F: Fn() + 'static>(
     on_press: F,
 ) -> impl IntoElement {
     view()
+        .flex_shrink_0()
+        .justify_center()
+        .min_h(px(34.0))
         .px_4()
         .py_2()
         .rounded(px(6.0))
@@ -118,13 +137,17 @@ fn btn<F: Fn() + 'static>(
         .child(
             text(move || tr(lang.get().as_str(), zh, en))
                 .text_sm()
-                .text_color(rgb(0xffffff)),
+                .text_color(rgb(0xffffff))
+                .whitespace_nowrap(),
         )
 }
 
 fn lang_button(label: &'static str, code: &'static str, lang: Signal<String>) -> impl IntoElement {
     view()
-        .px_2()
+        .flex_shrink_0()
+        .justify_center()
+        .min_w(px(if code == "en" { 64.0 } else { 52.0 }))
+        .px_3()
         .py_1()
         .rounded(px(4.0))
         .bg(move || {
@@ -145,11 +168,17 @@ fn lang_button(label: &'static str, code: &'static str, lang: Signal<String>) ->
                 );
             }
         })
-        .child(text(label).text_xs().text_color(rgb(0xffffff)))
+        .child(
+            text(label)
+                .text_xs()
+                .text_color(rgb(0xffffff))
+                .whitespace_nowrap(),
+        )
 }
 
 fn lang_switch(lang: Signal<String>) -> impl IntoElement {
     view()
+        .flex_shrink_0()
         .flex_row()
         .items_center()
         .gap_2()
@@ -375,7 +404,7 @@ pub fn App() -> impl IntoElement {
         }
     });
 
-    let content = move || {
+    let build_ui = move || {
         let codec_select = select()
             .items(vec![
                 SelectItem::new("opus", "Opus"),
@@ -480,6 +509,7 @@ pub fn App() -> impl IntoElement {
 
         let sender_card = view()
             .w_full()
+            .flex_shrink_0()
             .gap_3()
             .px_4()
             .py_4()
@@ -488,6 +518,8 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
+                    .min_h(px(36.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .justify_between()
@@ -504,6 +536,7 @@ pub fn App() -> impl IntoElement {
                             .child(
                                 text(move || daemon_state())
                                     .text_xs()
+                                    .whitespace_nowrap()
                                     .text_color(move || {
                                         if tx_running.get() {
                                             rgb(0x34d399)
@@ -515,6 +548,9 @@ pub fn App() -> impl IntoElement {
                     )
                     .child(
                         view()
+                            .flex_shrink_0()
+                            .justify_center()
+                            .min_h(px(34.0))
                             .px_4()
                             .py_2()
                             .rounded(px(6.0))
@@ -586,7 +622,8 @@ pub fn App() -> impl IntoElement {
                                     }
                                 })
                                 .text_sm()
-                                .text_color(rgb(0xffffff)),
+                                .text_color(rgb(0xffffff))
+                                .whitespace_nowrap(),
                             ),
                     ),
             )
@@ -594,22 +631,56 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
+                    .min_h(px(64.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .gap_3()
-                    .child(view().flex_1().child(bind_field))
-                    .child(view().flex_1().child(port_field)),
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .min_h(px(64.0))
+                            .flex_shrink_0()
+                            .child(bind_field),
+                    )
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .min_h(px(64.0))
+                            .flex_shrink_0()
+                            .child(port_field),
+                    ),
             )
             .child(
                 view()
                     .w_full()
+                    .min_h(px(64.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .gap_3()
-                    .child(view().flex_1().child(codec_field))
-                    .child(view().flex_1().child(bitrate_field)),
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .min_h(px(64.0))
+                            .flex_shrink_0()
+                            .child(codec_field),
+                    )
+                    .child(
+                        view()
+                            .flex_1()
+                            .min_w(px(0.0))
+                            .min_h(px(64.0))
+                            .flex_shrink_0()
+                            .child(bitrate_field),
+                    ),
             )
             .child(
                 view()
                     .w_full()
+                    .min_h(px(36.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .child(view().flex_1())
@@ -686,12 +757,16 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
+                    .min_h(px(20.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .child(
                         text(move || tr(lang.get().as_str(), "监听地址", "Listen address"))
                             .text_xs()
+                            .whitespace_nowrap()
+                            .flex_shrink_0()
                             .text_color(rgb(0x8a8a98)),
                     )
                     .child(
@@ -703,18 +778,23 @@ pub fn App() -> impl IntoElement {
                             }
                         })
                         .text_xs()
+                        .whitespace_nowrap()
                         .text_color(rgb(0xe6e6ea)),
                     ),
             )
             .child(
                 view()
                     .w_full()
+                    .min_h(px(20.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .child(
                         text(move || tr(lang.get().as_str(), "接收端", "Receiver"))
                             .text_xs()
+                            .whitespace_nowrap()
+                            .flex_shrink_0()
                             .text_color(rgb(0x8a8a98)),
                     )
                     .child(
@@ -738,18 +818,23 @@ pub fn App() -> impl IntoElement {
                             }
                         })
                         .text_xs()
+                        .whitespace_nowrap()
                         .text_color(rgb(0xe6e6ea)),
                     ),
             )
             .child(
                 view()
                     .w_full()
+                    .min_h(px(20.0))
+                    .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .child(
                         text(move || tr(lang.get().as_str(), "延迟（接收端）", "Latency (receiver)"))
                             .text_xs()
+                            .whitespace_nowrap()
+                            .flex_shrink_0()
                             .text_color(rgb(0x8a8a98)),
                     )
                     .child(
@@ -758,17 +843,20 @@ pub fn App() -> impl IntoElement {
                             None => "—".to_string(),
                         })
                         .text_xs()
+                        .whitespace_nowrap()
                         .text_color(rgb(0xe6e6ea)),
                     ),
             )
             .child(
                 text(move || tx_note.get())
                     .text_xs()
+                    .flex_shrink_0()
                     .text_color(rgb(0x34d399)),
             )
             .child(
                 text(move || tx_error.get())
                     .text_xs()
+                    .flex_shrink_0()
                     .text_color(rgb(0xf87171)),
             );
 
@@ -787,12 +875,14 @@ pub fn App() -> impl IntoElement {
                     .child(
                         view()
                             .w_full()
+                            .flex_shrink_0()
                             .flex_row()
                             .items_center()
                             .justify_between()
                             .child(
                                 view()
                                     .flex_1()
+                                    .min_w(px(0.0))
                                     .gap_1()
                                     .child(
                                         text(move || {
@@ -802,6 +892,7 @@ pub fn App() -> impl IntoElement {
                                             )
                                         })
                                         .text_xl()
+                                        .whitespace_nowrap()
                                         .text_color(rgb(0xffffff)),
                                     )
                                     .child(
@@ -828,9 +919,21 @@ pub fn App() -> impl IntoElement {
                             )
                         })
                         .text_xs()
+                        .flex_shrink_0()
                         .text_color(rgb(0x7a7a88)),
                     ),
             )
+    };
+
+    // Rebuild the whole UI tree when the language changes so NSH 0.9 measures
+    // every label/button from scratch with the new strings (in-place reactive
+    // text changes on Linux can keep stale flex-height/width metrics and clip
+    // text).
+    let content = move || {
+        let zh_ui = build_ui.clone();
+        let en_ui = build_ui.clone();
+        when(move || lang.get() != "en", move || zh_ui())
+            .otherwise(move || en_ui())
     };
 
     app_window()
