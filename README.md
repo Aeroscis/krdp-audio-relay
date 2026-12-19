@@ -1,3 +1,5 @@
+**中文** | [English](./docs/README.en.md)
+
 # KRdp Audio Relay (`krdp-audio-relay`) — 局域网低延迟远程音频
 
 仓库：<https://github.com/aeroscis/krdp-audio-relay>（产品/界面显示名：KRdp Audio Relay；

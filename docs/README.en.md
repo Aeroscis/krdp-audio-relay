@@ -1,0 +1,244 @@
+[中文](../README.md) | **English**
+
+# KRdp Audio Relay (`krdp-audio-relay`) — Low-latency LAN remote audio
+
+Repository: <https://github.com/aeroscis/krdp-audio-relay> (product / UI display name: KRdp Audio Relay;
+internal identifiers such as the binaries, config directory and App ID stay `krdp-audio*` / `org.aeroscis.krdpaudio`).
+
+KRdp (KDE's RDP server) does not support RDP audio redirection yet (KDE bug 491295), so there is no
+sound on the remote side when you access KDE Plasma through KRdp. This project provides a LAN audio
+channel independent of KRdp / RDP: the Linux side sends the audio of an output device (a persistent
+virtual sink is recommended) to the peer as Opus 10 ms frames over TCP; the peer (Windows / Linux)
+plays it with a small native process and ships an NSH native tray/settings UI.
+
+```
+Apps ──► PipeWire sink "krdp_audio" (KRdp Audio Relay (Remote))
+                │ monitor
+                ▼
+        krdp-audiod  (Linux, headless daemon)
+          capture: libpulse-simple, 10 ms frames
+          encode : Opus 10 ms / 48 kHz / stereo / 128 kbps (PCM optional)
+          send   : TCP :47800 (the receiver connects)
+                │
+                ▼
+        krdp-audio-ui (NSH, Windows / Linux)
+          receiver engine: small jitter buffer (default 40 ms) → WASAPI / PulseAudio
+          tray + settings window; on Linux also the daemon's control frontend (Unix socket + JSON)
+```
+
+* For **trusted LAN / VPN only**: plaintext transport, no encryption and no public-internet
+  traversal (design decision: no public internet for now).
+* Forwards **playback audio only** (sink monitor); it does not capture microphones.
+* The virtual sink is persistent but does not change the default output; which apps are routed to
+  it is entirely up to you in the system mixer. Add your own loopback if you want local and remote
+  sound at the same time; with no routing there is no remote audio.
+* Single receiver connection; the receiver reconnects automatically after a disconnect.
+
+## Layout
+
+```
+Cargo.toml                          Rust workspace (core + CLI)
+crates/krdp-audio-core/             protocol, Opus/PCM codecs, Pulse/CPAL backends, sender daemon, receiver engine, IPC
+crates/krdp-audio-cli/              krdp-audiod (sender daemon), krdp-audio-recv (headless receiver)
+ui/                                 NSH (Native Shell 0.9) native UI: tray + receiver + sender control
+contrib/pipewire/50-krdp-audio.conf PipeWire virtual sink config
+contrib/systemd/krdp-audiod.service systemd user service
+contrib/autostart/krdp-audio-ui.desktop Linux desktop autostart
+contrib/install-linux.sh            one-shot per-user Linux install script
+audio_http.py                       legacy browser HTTP audio stream (fallback only)
+```
+
+## Key design decisions
+
+| Item | Choice |
+|---|---|
+| Language | **Rust** (core + NSH UI, one language end to end; NSH is a Rust native UI framework) |
+| UI | **NSH 0.9.0 native tray + window** (GTK4 on Linux / Win32 on Windows; the Windows side is a tray GUI) |
+| Transport | **TCP**; the sender listens and the receiver connects (avoids inbound Windows firewall prompts and makes an SSH tunnel / TLS wrapper easy later) |
+| Codec | **Opus** by default: 10 ms, 48 kHz stereo, CBR 128 kbps; `--codec pcm` switches to PCM s16le (debug / plain LAN) |
+| Buffering | Receiver prefill `buffer_ms` (default 40 ms); more than `prefill + 4 frames` drops the oldest frame; underruns are filled with silence |
+| Sender structure | Headless `krdp-audiod` (systemd user service) + optional `krdp-audio-ui` frontend over a local Unix socket with JSON |
+| Virtual sink | Persistent via PipeWire config, not the default; the daemon captures `krdp_audio.monitor` by default; the source can be changed in the UI |
+| Public internet | Not supported in v1; use WireGuard / Tailscale / SSH tunnel if needed; the protocol header has room for upgrades |
+
+## Protocol (v1, little-endian)
+
+TCP frame header, 22 bytes:
+
+```
+0   4   magic = "KRDA"
+4   2   version = 1
+6   1   kind: 1=HELLO, 2=AUDIO, 3=BYE
+7   1   codec: 1=Opus, 2=PCM s16le
+8   4   seq (u32)
+12  8   timestamp (u64, 48 kHz sample counter, first sample of the frame)
+20  2   payload_len (u16)
+22  n   payload
+```
+
+* `HELLO` payload (10 B): `channels u8, frame_ms u8, sample_rate u32, bitrate u32`
+* `AUDIO` payload: one 10 ms packet for Opus; 1920 B for PCM (480 frames × 2 channels × s16le)
+* Frame size is fixed at 10 ms = 480 samples/channel; `seq`/`timestamp` advance every frame
+
+## Linux usage
+
+### Build
+
+```bash
+cargo build --release --workspace
+cargo build --release --manifest-path ui/Cargo.toml    # NSH UI (needs gtk4 dev package + NSH 0.9 crates)
+```
+
+Dependencies: Rust (cargo), `libpulse` development files, `opus` development files (`opusic-sys`
+builds bundled libopus with CMake by default), `gtk4` (NSH Linux backend). All of these are already
+present on the current Arch machine.
+
+### One-shot install (current user, no root required)
+
+```bash
+./contrib/install-linux.sh
+```
+
+The script builds and installs `krdp-audiod`, `krdp-audio-recv` and `krdp-audio-ui` into
+`~/.local/bin`; installs `50-krdp-audio.conf` into `~/.config/pipewire/pipewire.conf.d/`; installs and
+enables the user service `krdp-audiod.service`; installs the desktop autostart entry
+`krdp-audio-ui.desktop`; and, if the current PipeWire session has no `krdp_audio` sink yet, loads one
+immediately with `pactl load-module module-null-sink` (the PipeWire config makes it persistent from
+the next login on).
+
+### Manual run (without installing)
+
+```bash
+# 1) Make sure a virtual sink exists in the current session (or install the config into
+#    pipewire.conf.d and restart PipeWire / log in again)
+pactl load-module module-null-sink sink_name=krdp_audio \
+  sink_properties="device.description=KRdp_Audio_Relay_(Remote)"
+
+# 2) Sender daemon (listens on 0.0.0.0:47800, captures krdp_audio.monitor)
+./target/debug/krdp-audiod
+
+# 3) In the Plasma volume mixer, route the audio you want to forward to "KRdp Audio Relay (Remote)"
+
+# 4) Receiver: command line (local loopback test)
+./target/debug/krdp-audio-recv --host 127.0.0.1 --port 47800 --output krdp_audio_out --stats-interval 1
+
+# Or the NSH tray UI (on Linux it is both a receiver and the sender daemon's config frontend)
+./ui/target/debug/krdp-audio-ui
+```
+
+> Note: `pipewire-pulse`'s `module-null-sink` truncates `device.description` at spaces, so the
+> runtime `pactl load-module` fallback shows up as `KRdp_Audio_Relay_(Remote)`; after installing the
+> PipeWire drop-in and restarting PipeWire / logging in again, `50-krdp-audio.conf` creates it with
+> the full name `KRdp Audio Relay (Remote)`.
+
+`krdp-audiod` options: `--config PATH --socket PATH --bind ADDR --port PORT --source SOURCE --codec opus|pcm --bitrate BPS`.
+The config file defaults to `~/.config/krdp-audio/sender.json`; the control socket defaults to
+`$XDG_RUNTIME_DIR/krdp-audiod.sock` (override with `KRDP_AUDIO_SOCKET`, `KRDP_AUDIO_CONFIG_DIR`, etc.;
+see `crates/krdp-audio-core/src/config.rs`).
+
+`krdp-audio-recv` options: `--host --port --output SINK --buffer-ms 40 --duration SECONDS --wav FILE --stats-interval 1`.
+
+### UI notes
+
+* Tray icon (Plasma StatusNotifierItem): left click shows the main window; the menu has
+  "显示主窗口 / 退出" (Show main window / Quit).
+* Closing the window only hides it to the tray; use the tray menu "退出" (Quit) to exit the process.
+* Receiver section: enter the sender host/port/output device (empty = default output) and click
+  "连接" (Connect). On a successful start the config is saved to `~/.config/krdp-audio/receiver.json`.
+  The status refreshes every 300 ms with frame counts, queue ms, device latency, dropped frames /
+  underruns / errors.
+* Sender section (Linux only): polls `krdp-audiod` over the Unix socket; lets you change the capture
+  source, port, toggle Opus/PCM and "保存并应用" (Save & apply). The daemon rewrites the config and
+  rebinds the listener (applies to new connections; an existing connection keeps the old config
+  until it disconnects).
+
+## Windows usage
+
+The repository is currently developed and verified on Linux; the Windows code (`cpal` WASAPI output
+plus the NSH Win32 tray/window) is written but **still needs the first build and manual verification
+on a Windows machine**. Steps (either method):
+
+**Method A: plain cargo (recommended, no NSH CLI required)**
+
+1. Install Rust (MSVC toolchain; edition 2024 requires Rust ≥ 1.85) and Visual Studio Build Tools
+   (C++ workload); the bundled build of `opusic-sys` also needs CMake (usually included with VS,
+   otherwise `winget install Kitware.CMake`).
+2. Copy the whole repository to Windows (keep at least `ui/` and `crates/` in their relative positions).
+3. From the repository root:
+
+   ```powershell
+   cargo build --release --manifest-path ui\Cargo.toml
+   ```
+
+4. Run `ui\target\release\krdp-audio-ui.exe`. When the window appears, enter the Linux machine's LAN
+   IP (e.g. `192.168.1.100`) and port `47800`, then click "连接" (Connect). If Windows shows a firewall
+   prompt on first run, the receiver is making an **outbound** connection, so allowing or cancelling
+   it both work. Closing the window hides it to the system tray; exit from the tray menu "退出".
+
+**Method B: NSH packaging**
+
+```powershell
+nsh package ui --target windows
+```
+
+Produces `.nsh\out\KRdp Audio Relay\KRdp Audio Relay.exe` plus a zip and install script (requires the
+NSH CLI and the local Rust/VS toolchain). Because the UI crate depends on `../crates/krdp-audio-core`
+via a relative path, keep the repository layout when packaging.
+
+Known unverified points on Windows: there is no Windows toolchain on the development machine, so it
+could not be compiled or run here; `cpal` opens the default output device for 48 kHz stereo f32 (if a
+device/driver does not support that format, `last_error` shows the error); the tray icon,
+close-to-tray behavior and config persistence (`%APPDATA%\krdp-audio\receiver.json`) need to be
+confirmed on Windows. The NSH window/tray has been tested working on Linux.
+
+## Local loopback test results (2026-12-19, Linux)
+
+Environment: PipeWire + pipewire-pulse, no hardware output (the KDE session only had `auto_null`; two
+test sinks `krdp_audio` / `krdp_audio_out` were created with `pactl load-module module-null-sink`).
+Path: `paplay --device=krdp_audio tone.wav` → `krdp-audiod` (captures `krdp_audio.monitor`, Opus) →
+TCP 127.0.0.1:47800 → `krdp-audio-recv --output krdp_audio_out` → capture from
+`krdp_audio_out.monitor` / also record with `--wav`.
+
+* 440 Hz, 3.00 s test tone: `recv.wav` shows 440.0 Hz, 3.01 s; the recording from
+  `krdp_audio_out.monitor` also shows 440.0 Hz, 3.01 s.
+* 100 frames/s were sent continuously; the receiver's `recv/decoded/played` matched (8 s test:
+  800/800/798); apart from one prefill underrun at startup there were no dropped frames or underruns;
+  the receiver queue stayed at 0–20 ms, Pulse device latency around 10–17 ms, and
+  `est_playout_latency` ≈ 13–34 ms (not counting the 10 ms sender capture fragment delay), so total
+  latency is on the order of tens of milliseconds — far below the tens of seconds of the browser
+  HTTP stream.
+* `{"cmd":"status"}` / `{"cmd":"set_config",...}` were exercised over `krdp-audiod`'s Unix socket:
+  the UI control channel works, and the daemon persists `sender.json` and rebuilds the listener.
+* NSH UI: `cargo build --manifest-path ui/Cargo.toml` passes on Linux; the GTK window starts and the
+  process is stable; the tray registers with Plasma via StatusNotifierItem
+  (`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`), with no warnings in the log. Button
+  clicks in the UI and behavior on Windows have not been automated-tested.
+
+## Security boundary
+
+* Plaintext TCP, no authentication and no encryption. Use it only on a trusted LAN; do not map port
+  47800 to the public internet.
+* For cross-internet use, tunnel it through WireGuard / Tailscale / SSH; or add TLS 1.3 + a pre-shared
+  key/certificate on top of TCP later. The protocol version and header already reserve room for
+  upgrades.
+
+## Known issues / roadmap
+
+* Direct public-internet use (TLS, authentication, NAT traversal) is not implemented.
+* First build / tray / playback on Windows still need manual verification (see above).
+* The receiver currently supports a single output device (Pulse sink name on Linux; cpal device
+  display name on Windows; empty = default).
+* If KDE shows "no audio device" on the sender machine, that's because the SDDM greeter holds the seat
+  and the `/dev/snd` ACL only grants `sddm` (add your user to the `audio` group and log in again to
+  restore hardware sound-card access); it is unrelated to this tool's virtual sink capture.
+* `audio_http.py` is the early browser version (high latency, needs a browser); kept only as an
+  emergency fallback.
+
+## Development and branch model
+
+* `develop`: day-to-day development branch; all features, fixes and documentation changes land here
+  first, and it should stay buildable and testable.
+* `main`: release branch, no direct feature development; updated only by merging `develop`, and used
+  to tag releases and publish versions.
+* Release flow: verify on `develop` → merge into `main` → tag `vX.Y.Z` on `main` → push `main` and
+  the tag (then merge `main` back into `develop` to keep them in sync).
