@@ -9,6 +9,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use nsh_base::{select, tooltip, SelectEntry, SelectItem};
+use nsh_core::desktop::WindowAttributes;
 use nsh_core::element::desktop::window as app_window;
 use nsh_core::element::input;
 use nsh_core::prelude::*;
@@ -938,6 +939,12 @@ pub fn App() -> impl IntoElement {
             .otherwise(move || en_ui())
     };
 
+    // The layout is designed for 660×660; prevent the compositor from letting
+    // the user shrink it smaller (which clips labels/footer). It can still be
+    // enlarged freely.
+    let mut attrs = WindowAttributes::default();
+    attrs.min_size = Some(Some(size(px(660.0), px(660.0))));
+
     app_window()
         .id("main")
         .title(move || {
@@ -946,5 +953,6 @@ pub fn App() -> impl IntoElement {
                 tr(lang.get().as_str(), "发送端", "Sender")
             )
         })
+        .attributes(attrs)
         .content(content)
 }

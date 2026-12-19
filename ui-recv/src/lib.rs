@@ -258,6 +258,9 @@ pub fn App() -> impl IntoElement {
     // Close button hides the window instead of quitting.
     let mut attrs = WindowAttributes::default();
     attrs.close_on_press = Some(false);
+    // The layout is designed for 640×500; prevent shrinking below that while
+    // still allowing the window to be enlarged freely.
+    attrs.min_size = Some(Some(size(px(640.0), px(500.0))));
 
     // Window content (rebuilt whenever the window reopens; signals persist).
     let build_ui = move || {
