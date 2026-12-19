@@ -10,11 +10,11 @@
     "title": "KRdp Audio Relay · 接收端",
     "defaultSize": {
       "width": 640,
-      "height": 500
+      "height": 520
     },
     "minSize": {
       "width": 640,
-      "height": 500
+      "height": 520
     }
   }
 }

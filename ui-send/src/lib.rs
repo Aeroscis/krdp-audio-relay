@@ -37,8 +37,8 @@ fn tr(lang: &str, zh: &'static str, en: &'static str) -> &'static str {
 
 fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl IntoElement {
     view()
-        .w(px(20.0))
-        .h(px(20.0))
+        .w(px(22.0))
+        .h(px(22.0))
         .flex_shrink_0()
         .rounded_full()
         .bg(rgb(0x34343f))
@@ -46,7 +46,7 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
         .justify_center()
         .child(
             text("?")
-                .text_xs()
+                .text_sm()
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
@@ -60,7 +60,7 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
                 .py_1()
                 .child(
                     text(move || tr(lang.get().as_str(), zh, en))
-                        .text_xs()
+                        .text_sm()
                         .text_color(rgb(0xe6e6ea))
                         .whitespace_normal(),
                 ),
@@ -538,7 +538,7 @@ pub fn App() -> impl IntoElement {
                             )
                             .child(
                                 text(move || daemon_state())
-                                    .text_xs()
+                                    .text_sm()
                                     .whitespace_nowrap()
                                     .text_color(move || {
                                         if tx_running.get() {
@@ -634,7 +634,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(68.0))
+                    .min_h(px(72.0))
                     .flex_shrink_0()
                     .flex_row()
                     .gap_3()
@@ -642,7 +642,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(68.0))
+                            .min_h(px(72.0))
                             .flex_shrink_0()
                             .child(bind_field),
                     )
@@ -650,7 +650,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(68.0))
+                            .min_h(px(72.0))
                             .flex_shrink_0()
                             .child(port_field),
                     ),
@@ -658,7 +658,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(68.0))
+                    .min_h(px(72.0))
                     .flex_shrink_0()
                     .flex_row()
                     .gap_3()
@@ -666,7 +666,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(68.0))
+                            .min_h(px(72.0))
                             .flex_shrink_0()
                             .child(codec_field),
                     )
@@ -674,7 +674,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(68.0))
+                            .min_h(px(72.0))
                             .flex_shrink_0()
                             .child(bitrate_field),
                     ),
@@ -760,17 +760,17 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(20.0))
+                    .min_h(px(24.0))
                     .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .child(
                         text(move || tr(lang.get().as_str(), "监听地址", "Listen address"))
-                            .text_xs()
+                            .text_sm()
                             .whitespace_nowrap()
                             .flex_shrink_0()
-                            .text_color(rgb(0x8a8a98)),
+                            .text_color(rgb(0xb4b4c2)),
                     )
                     .child(
                         text(move || {
@@ -780,7 +780,7 @@ pub fn App() -> impl IntoElement {
                                 "—".to_string()
                             }
                         })
-                        .text_xs()
+                        .text_sm()
                         .whitespace_nowrap()
                         .text_color(rgb(0xe6e6ea)),
                     ),
@@ -788,17 +788,17 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(20.0))
+                    .min_h(px(24.0))
                     .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .child(
                         text(move || tr(lang.get().as_str(), "接收端", "Receiver"))
-                            .text_xs()
+                            .text_sm()
                             .whitespace_nowrap()
                             .flex_shrink_0()
-                            .text_color(rgb(0x8a8a98)),
+                            .text_color(rgb(0xb4b4c2)),
                     )
                     .child(
                         text(move || match tx_client.get() {
@@ -820,7 +820,7 @@ pub fn App() -> impl IntoElement {
                                 }
                             }
                         })
-                        .text_xs()
+                        .text_sm()
                         .whitespace_nowrap()
                         .text_color(rgb(0xe6e6ea)),
                     ),
@@ -828,37 +828,37 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(20.0))
+                    .min_h(px(24.0))
                     .flex_shrink_0()
                     .flex_row()
                     .items_center()
                     .gap_2()
                     .child(
                         text(move || tr(lang.get().as_str(), "延迟（接收端）", "Latency (receiver)"))
-                            .text_xs()
+                            .text_sm()
                             .whitespace_nowrap()
                             .flex_shrink_0()
-                            .text_color(rgb(0x8a8a98)),
+                            .text_color(rgb(0xb4b4c2)),
                     )
                     .child(
                         text(move || match tx_peer_total.get() {
                             Some(ms) => format!("{ms} ms"),
                             None => "—".to_string(),
                         })
-                        .text_xs()
+                        .text_sm()
                         .whitespace_nowrap()
                         .text_color(rgb(0xe6e6ea)),
                     ),
             )
             .child(
                 text(move || tx_note.get())
-                    .text_xs()
+                    .text_sm()
                     .flex_shrink_0()
                     .text_color(rgb(0x34d399)),
             )
             .child(
                 text(move || tx_error.get())
-                    .text_xs()
+                    .text_sm()
                     .flex_shrink_0()
                     .text_color(rgb(0xf87171)),
             );
@@ -903,10 +903,12 @@ pub fn App() -> impl IntoElement {
                                             tr(
                                                 lang.get().as_str(),
                                                 "发送端配置 · 通过本地 Unix socket 控制 krdp-audio-relayd",
-                                                "Sender configuration · controls krdp-audio-relayd over a local Unix socket",
+                                                "Control krdp-audio-relayd over a local Unix socket",
                                             )
                                         })
-                                        .text_xs()
+                                        .text_sm()
+                                        .whitespace_nowrap()
+                                        .flex_shrink_0()
                                         .text_color(rgb(0x8a8a98)),
                                     ),
                             )
@@ -917,13 +919,13 @@ pub fn App() -> impl IntoElement {
                         text(move || {
                             tr(
                                 lang.get().as_str(),
-                                "提示：在系统混音器里把要转发的声音路由到虚拟输出设备「KRdp Audio Relay (Remote)」。带 ? 的设置项可悬停查看说明。",
-                                "Tip: route the audio you want to forward to the virtual output device \"KRdp Audio Relay (Remote)\" in your system mixer. Hover over ? for a description of a setting.",
+                                "提示：把要转发的声音路由到虚拟输出设备「KRdp Audio Relay (Remote)」；带 ? 项可悬停看说明。",
+                                "Tip: route audio to \"KRdp Audio Relay (Remote)\". Hover ? for setting help.",
                             )
                         })
-                        .text_xs()
+                        .text_sm()
                         .flex_shrink_0()
-                        .text_color(rgb(0x7a7a88)),
+                        .text_color(rgb(0x9a9aa5)),
                     ),
             )
     };
@@ -943,7 +945,7 @@ pub fn App() -> impl IntoElement {
     // the user shrink it smaller (which clips labels/footer). It can still be
     // enlarged freely.
     let mut attrs = WindowAttributes::default();
-    attrs.min_size = Some(Some(size(px(660.0), px(660.0))));
+    attrs.min_size = Some(Some(size(px(660.0), px(700.0))));
 
     app_window()
         .id("main")

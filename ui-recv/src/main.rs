@@ -18,7 +18,7 @@ fn main() -> impl std::process::Termination {
             title: "KRdp Audio Relay · 接收端".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
             app_id: "org.aeroscis.krdpaudio.receiver".to_owned(),
-            size: (640, 500),
+            size: (640, 520),
             ..Default::default()
         },
     )

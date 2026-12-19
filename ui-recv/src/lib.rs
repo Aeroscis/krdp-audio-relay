@@ -43,8 +43,8 @@ fn tr(lang: &str, zh: &'static str, en: &'static str) -> &'static str {
 
 fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl IntoElement {
     view()
-        .w(px(20.0))
-        .h(px(20.0))
+        .w(px(22.0))
+        .h(px(22.0))
         .flex_shrink_0()
         .rounded_full()
         .bg(rgb(0x34343f))
@@ -52,7 +52,7 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
         .justify_center()
         .child(
             text("?")
-                .text_xs()
+                .text_sm()
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
@@ -66,7 +66,7 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
                 .py_1()
                 .child(
                     text(move || tr(lang.get().as_str(), zh, en))
-                        .text_xs()
+                        .text_sm()
                         .text_color(rgb(0xe6e6ea))
                         .whitespace_normal(),
                 ),
@@ -260,7 +260,7 @@ pub fn App() -> impl IntoElement {
     attrs.close_on_press = Some(false);
     // The layout is designed for 640×500; prevent shrinking below that while
     // still allowing the window to be enlarged freely.
-    attrs.min_size = Some(Some(size(px(640.0), px(500.0))));
+    attrs.min_size = Some(Some(size(px(640.0), px(520.0))));
 
     // Window content (rebuilt whenever the window reopens; signals persist).
     let build_ui = move || {
@@ -278,7 +278,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(24.0))
+                    .min_h(px(26.0))
                     .flex_shrink_0()
                     .flex_row()
                     .items_center()
@@ -309,7 +309,7 @@ pub fn App() -> impl IntoElement {
                                 tr(lang.get().as_str(), "未连接", "Disconnected").to_string()
                             }
                         })
-                        .text_xs()
+                        .text_sm()
                         .whitespace_nowrap()
                         .text_color(move || {
                             if rx_connected.get() {
@@ -325,7 +325,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(68.0))
+                    .min_h(px(72.0))
                     .flex_shrink_0()
                     .flex_row()
                     .gap_3()
@@ -333,7 +333,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(68.0))
+                            .min_h(px(72.0))
                             .flex_shrink_0()
                             .child(labeled(
                                 lang,
@@ -348,7 +348,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(68.0))
+                            .min_h(px(72.0))
                             .flex_shrink_0()
                             .child(labeled(
                                 lang,
@@ -477,7 +477,7 @@ pub fn App() -> impl IntoElement {
             )
             .child(
                 text(move || rx_error.get())
-                    .text_xs()
+                    .text_sm()
                     .flex_shrink_0()
                     .text_color(rgb(0xf87171)),
             );
@@ -525,7 +525,9 @@ pub fn App() -> impl IntoElement {
                                                 "Receiver · plays remote audio locally",
                                             )
                                         })
-                                        .text_xs()
+                                        .text_sm()
+                                        .whitespace_nowrap()
+                                        .flex_shrink_0()
                                         .text_color(rgb(0x8a8a98)),
                                     ),
                             )
@@ -536,13 +538,13 @@ pub fn App() -> impl IntoElement {
                         text(move || {
                             tr(
                                 lang.get().as_str(),
-                                "提示：声音播放到系统默认输出设备。关闭窗口会隐藏到托盘；退出请使用托盘菜单。",
-                                "Tip: audio plays to the system default output device. Closing the window hides it to the tray; use the tray menu to quit.",
+                                "提示：播放到系统默认输出；关闭隐藏到托盘，退出请用托盘菜单。",
+                                "Tip: plays on the default output. Close hides to tray; quit from the tray menu.",
                             )
                         })
-                        .text_xs()
+                        .text_sm()
                         .flex_shrink_0()
-                        .text_color(rgb(0x7a7a88)),
+                        .text_color(rgb(0x9a9aa5)),
                     ),
             )
     };
