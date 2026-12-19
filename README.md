@@ -201,3 +201,9 @@ module-null-sink` 建了 `krdp_audio` / `krdp_audio_out` 两个测试 sink）。
 * 发送端在这台机器上如遇 KDE 显示“没有音频设备”，那是 SDDM greeter 占据 seat、`/dev/snd` ACL 只给
   `sddm` 导致（把用户加入 `audio` 组并重新登录可恢复硬件声卡访问）；与本工具的虚拟 sink 捕获无关。
 * `audio_http.py` 是早期浏览器版本（延迟大、需浏览器），保留仅作应急。
+
+## 开发与分支模型
+
+- `develop`：日常开发分支，所有功能、修复、文档改动先提交到这里，并保持可构建、可测试。
+- `main`：发布分支，不直接做功能开发；只通过合并 `develop` 更新，并在 `main` 上打版本 tag 发版。
+- 发版流程：在 `develop` 验证通过 → 合并到 `main` → 在 `main` 上打 `vX.Y.Z` tag → 推送 `main` 与 tag（同时把 `main` 合回 `develop` 保持同步）。
