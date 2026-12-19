@@ -49,7 +49,7 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
         .justify_center()
         .child(
             text("?")
-                .text_sm()
+                .text_sm().pt(px(1.0))
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
@@ -63,7 +63,7 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
                 .py_1()
                 .child(
                     text(move || tr(lang.get().as_str(), zh, en))
-                        .text_sm()
+                        .text_sm().pt(px(1.0))
                         .text_color(rgb(0xe6e6ea))
                         .whitespace_normal(),
                 ),
@@ -93,7 +93,7 @@ fn labeled(
                 .gap_1()
                 .child(
                     text(move || tr(lang.get().as_str(), zh, en))
-                        .text_sm()
+                        .text_sm().pt(px(1.0))
                         .whitespace_nowrap()
                         .flex_shrink_0()
                         .text_color(rgb(0xb4b4c2)),
@@ -119,7 +119,7 @@ fn text_input(value: Signal<String>, placeholder: &'static str) -> impl IntoElem
         .flex_shrink_0()
         .px_3()
         .py_2()
-        .text_sm()
+        .text_sm().pt(px(1.0))
 }
 
 fn btn<F: Fn() + 'static>(
@@ -141,7 +141,7 @@ fn btn<F: Fn() + 'static>(
         .on_press(on_press)
         .child(
             text(move || tr(lang.get().as_str(), zh, en))
-                .text_sm()
+                .text_sm().pt(px(1.0))
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
@@ -190,7 +190,7 @@ fn language_select(lang: Signal<String>, lang_flip: Signal<bool>) -> impl IntoEl
                 .items_center()
                 .px_2()
                 .py_1()
-                .child(text(item.title.clone()).text_sm().text_color(rgb(0xe6e6ea)))
+                .child(text(item.title.clone()).text_sm().pt(px(1.0)).text_color(rgb(0xe6e6ea)))
         })
         .trigger(
             view()
@@ -205,11 +205,11 @@ fn language_select(lang: Signal<String>, lang_flip: Signal<bool>) -> impl IntoEl
                 .bg(rgb(0x2a2a33))
                 .child(
                     text(move || ui_language_name(lang.get().as_str()))
-                        .text_sm()
+                        .text_sm().pt(px(1.0))
                         .text_color(rgb(0xffffff))
                         .whitespace_nowrap(),
                 )
-                .child(text("▾").text_sm().text_color(rgb(0x9a9aa5))),
+                .child(text("▾").text_sm().pt(px(1.0)).text_color(rgb(0x9a9aa5))),
         )
 }
 
@@ -226,7 +226,7 @@ fn about_button(lang: Signal<String>, about_open: Signal<bool>) -> impl IntoElem
         .on_press(move || about_open.set(true))
         .child(
             text(move || tr(lang.get().as_str(), "关于", "About"))
-                .text_sm()
+                .text_sm().pt(px(1.0))
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
@@ -247,7 +247,7 @@ fn about_row(
         .child(
             view().w(px(112.0)).flex_shrink_0().child(
                 text(move || tr(lang.get().as_str(), zh, en))
-                    .text_sm()
+                    .text_sm().pt(px(1.0))
                     .text_color(rgb(0x9a9aa5))
                     .whitespace_nowrap(),
             ),
@@ -288,10 +288,10 @@ fn about_page(
                                 .gap_1()
                                 .child(
                                     text(move || tr(lang.get().as_str(), "关于", "About"))
-                                        .text_xl()
+                                        .text_xl().pt(px(1.0))
                                         .text_color(rgb(0xffffff)),
                                 )
-                                .child(text("KRdp Audio Relay").text_sm().text_color(rgb(0x9a9aa5))),
+                                .child(text("KRdp Audio Relay").text_sm().pt(px(1.0)).text_color(rgb(0x9a9aa5))),
                         )
                         .child(btn(lang, "返回", "Back", false, close)),
                 )
@@ -315,7 +315,7 @@ fn about_page(
                                     tr(lang.get().as_str(), role_zh, role_en)
                                 )
                             })
-                            .text_sm()
+                            .text_sm().pt(px(1.0))
                             .text_color(rgb(0xe6e6ea))
                             .whitespace_nowrap(),
                         ))
@@ -324,7 +324,7 @@ fn about_page(
                             "项目地址",
                             "Project URL",
                             text(PROJECT_URL)
-                                .text_sm()
+                                .text_sm().pt(px(1.0))
                                 .text_color(rgb(0x7aa2ff))
                                 .whitespace_nowrap(),
                         ))
@@ -333,7 +333,7 @@ fn about_page(
                             "界面框架",
                             "UI framework",
                             text("Rust · NSH 0.9.0")
-                                .text_sm()
+                                .text_sm().pt(px(1.0))
                                 .text_color(rgb(0xe6e6ea))
                                 .whitespace_nowrap(),
                         ))
@@ -342,7 +342,7 @@ fn about_page(
                             "传输协议",
                             "Transport",
                             text("TCP v1 · Opus 10 ms / PCM s16le")
-                                .text_sm()
+                                .text_sm().pt(px(1.0))
                                 .text_color(rgb(0xe6e6ea))
                                 .whitespace_nowrap(),
                         ))
@@ -351,7 +351,7 @@ fn about_page(
                             "许可证",
                             "License",
                             text("MIT OR Apache-2.0")
-                                .text_sm()
+                                .text_sm().pt(px(1.0))
                                 .text_color(rgb(0xe6e6ea))
                                 .whitespace_nowrap(),
                         ))
@@ -366,7 +366,7 @@ fn about_page(
                                     "KRdp does not support RDP audio redirection yet. This tool captures a virtual sink on the Linux sender and relays it over LAN TCP for the receiver to play.",
                                 )
                             })
-                            .text_sm()
+                            .text_sm().pt(px(1.0))
                             .text_color(rgb(0xc8c8d0))
                             .whitespace_normal(),
                         )),
@@ -475,7 +475,7 @@ pub fn App() -> impl IntoElement {
                     .justify_between()
                     .child(
                         text(move || tr(lang.get().as_str(), "接收端", "Receiver"))
-                            .text_sm()
+                            .text_sm().pt(px(1.0))
                             .whitespace_nowrap()
                             .text_color(rgb(0xffffff)),
                     )
@@ -499,7 +499,7 @@ pub fn App() -> impl IntoElement {
                                 tr(lang.get().as_str(), "未连接", "Disconnected").to_string()
                             }
                         })
-                        .text_sm()
+                        .text_sm().pt(px(1.0))
                         .whitespace_nowrap()
                         .text_color(move || {
                             if rx_connected.get() {
@@ -640,7 +640,7 @@ pub fn App() -> impl IntoElement {
                     .gap_1()
                     .child(
                         text(move || tr(lang.get().as_str(), "延迟", "Latency"))
-                            .text_sm()
+                            .text_sm().pt(px(1.0))
                             .whitespace_nowrap()
                             .text_color(rgb(0xe6e6ea)),
                     )
@@ -654,7 +654,7 @@ pub fn App() -> impl IntoElement {
                             Some(ms) => format!("  {ms} ms"),
                             None => "  —".to_string(),
                         })
-                        .text_lg()
+                        .text_lg().pt(px(1.0))
                         .whitespace_nowrap()
                         .text_color(move || {
                             if rx_latency.get().is_some() {
@@ -667,7 +667,7 @@ pub fn App() -> impl IntoElement {
             )
             .child(
                 text(move || rx_error.get())
-                    .text_sm()
+                    .text_sm().pt(px(1.0))
                     .flex_shrink_0()
                     .text_color(rgb(0xf87171)),
             );
@@ -703,7 +703,7 @@ pub fn App() -> impl IntoElement {
                                                 tr(lang.get().as_str(), "接收端", "Receiver")
                                             )
                                         })
-                                        .text_xl()
+                                        .text_xl().pt(px(1.0))
                                         .whitespace_nowrap()
                                         .text_color(rgb(0xffffff)),
                                     )
@@ -715,7 +715,7 @@ pub fn App() -> impl IntoElement {
                                                 "Receiver · plays remote audio locally",
                                             )
                                         })
-                                        .text_sm()
+                                        .text_sm().pt(px(1.0))
                                         .whitespace_nowrap()
                                         .flex_shrink_0()
                                         .text_color(rgb(0x8a8a98)),
@@ -740,7 +740,7 @@ pub fn App() -> impl IntoElement {
                                 "Tip: plays on the default output. Close hides to tray; quit from the tray menu.",
                             )
                         })
-                        .text_sm()
+                        .text_sm().pt(px(1.0))
                         .flex_shrink_0()
                         .text_color(rgb(0x9a9aa5)),
                     ),
