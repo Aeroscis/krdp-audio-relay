@@ -195,6 +195,167 @@ fn lang_switch(lang: Signal<String>) -> impl IntoElement {
         .child(lang_button("English", "en", lang))
 }
 
+fn about_button(lang: Signal<String>, about_open: Signal<bool>) -> impl IntoElement {
+    view()
+        .flex_shrink_0()
+        .justify_center()
+        .min_h(px(30.0))
+        .px_4()
+        .py_1()
+        .rounded(px(4.0))
+        .bg(rgb(0x2a2a33))
+        .active(|s| s.opacity(0.7))
+        .on_press(move || about_open.set(true))
+        .child(
+            text(move || tr(lang.get().as_str(), "关于", "About"))
+                .text_sm()
+                .text_color(rgb(0xffffff))
+                .whitespace_nowrap(),
+        )
+}
+
+fn about_row(
+    lang: Signal<String>,
+    zh: &'static str,
+    en: &'static str,
+    value: impl IntoElement,
+) -> impl IntoElement {
+    view()
+        .w_full()
+        .flex_shrink_0()
+        .flex_row()
+        .items_start()
+        .gap_3()
+        .child(
+            view().w(px(112.0)).flex_shrink_0().child(
+                text(move || tr(lang.get().as_str(), zh, en))
+                    .text_sm()
+                    .text_color(rgb(0x9a9aa5))
+                    .whitespace_nowrap(),
+            ),
+        )
+        .child(view().flex_1().min_w(px(0.0)).child(value))
+}
+
+fn about_page(
+    lang: Signal<String>,
+    about_open: Signal<bool>,
+    role_zh: &'static str,
+    role_en: &'static str,
+) -> impl IntoElement {
+    const PROJECT_URL: &str = "https://github.com/Aeroscis/krdp-audio-relay";
+    let close = move || about_open.set(false);
+    let version = env!("CARGO_PKG_VERSION");
+    view()
+        .flex_1()
+        .w_full()
+        .bg(rgb(0x141418))
+        .text_color(rgb(0xe6e6ea))
+        .child(
+            view()
+                .flex_1()
+                .w_full()
+                .gap_4()
+                .px_6()
+                .py_5()
+                .child(
+                    view()
+                        .w_full()
+                        .flex_shrink_0()
+                        .flex_row()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            view()
+                                .gap_1()
+                                .child(
+                                    text(move || tr(lang.get().as_str(), "关于", "About"))
+                                        .text_xl()
+                                        .text_color(rgb(0xffffff)),
+                                )
+                                .child(text("KRdp Audio Relay").text_sm().text_color(rgb(0x9a9aa5))),
+                        )
+                        .child(btn(lang, "返回", "Back", false, close)),
+                )
+                .child(
+                    view()
+                        .w_full()
+                        .flex_shrink_0()
+                        .gap_3()
+                        .px_5()
+                        .py_5()
+                        .rounded(px(12.0))
+                        .bg(rgb(0x1f1f26))
+                        .child(about_row(
+                            lang,
+                            "软件版本",
+                            "Software version",
+                            text(move || {
+                                format!(
+                                    "v{} · {}",
+                                    version,
+                                    tr(lang.get().as_str(), role_zh, role_en)
+                                )
+                            })
+                            .text_sm()
+                            .text_color(rgb(0xe6e6ea))
+                            .whitespace_nowrap(),
+                        ))
+                        .child(about_row(
+                            lang,
+                            "项目地址",
+                            "Project URL",
+                            text(PROJECT_URL)
+                                .text_sm()
+                                .text_color(rgb(0x7aa2ff))
+                                .whitespace_nowrap(),
+                        ))
+                        .child(about_row(
+                            lang,
+                            "界面框架",
+                            "UI framework",
+                            text("Rust · NSH 0.9.0")
+                                .text_sm()
+                                .text_color(rgb(0xe6e6ea))
+                                .whitespace_nowrap(),
+                        ))
+                        .child(about_row(
+                            lang,
+                            "传输协议",
+                            "Transport",
+                            text("TCP v1 · Opus 10 ms / PCM s16le")
+                                .text_sm()
+                                .text_color(rgb(0xe6e6ea))
+                                .whitespace_nowrap(),
+                        ))
+                        .child(about_row(
+                            lang,
+                            "功能说明",
+                            "Description",
+                            text(move || {
+                                tr(
+                                    lang.get().as_str(),
+                                    "KRdp 暂不支持 RDP 音频重定向。本工具在 Linux 发送端采集虚拟 sink 的声音，经局域网 TCP 实时转发到接收端播放。",
+                                    "KRdp does not support RDP audio redirection yet. This tool captures a virtual sink on the Linux sender and relays it over LAN TCP for the receiver to play.",
+                                )
+                            })
+                            .text_sm()
+                            .text_color(rgb(0xc8c8d0))
+                            .whitespace_normal(),
+                        )),
+                )
+                .child(view().w_full().flex_1())
+                .child(
+                    view()
+                        .w_full()
+                        .flex_shrink_0()
+                        .flex_row()
+                        .justify_end()
+                        .child(btn(lang, "关闭", "Close", true, close)),
+                ),
+        )
+}
+
 fn codec_title(value: &str) -> &'static str {
     if value == "pcm" {
         "PCM (s16le)"
@@ -355,6 +516,7 @@ pub fn App() -> impl IntoElement {
     // Stay alive in the system tray when the window is closed.
     set_quit_mode(QuitMode::Explicit);
     let shown = signal(true);
+    let about_open = signal(false);
 
     let ui_cfg = load_json_or_default::<UiConfig>(&ui_config_path());
     let lang = signal(ui_cfg.language().to_string());
@@ -944,7 +1106,15 @@ pub fn App() -> impl IntoElement {
                                         .text_color(rgb(0x8a8a98)),
                                     ),
                             )
-                            .child(lang_switch(lang)),
+                            .child(
+                                view()
+                                    .flex_shrink_0()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(about_button(lang, about_open))
+                                    .child(lang_switch(lang)),
+                            ),
                     )
                     .child(sender_card)
                     .child(
@@ -969,8 +1139,18 @@ pub fn App() -> impl IntoElement {
     let content = move || {
         let zh_ui = build_ui.clone();
         let en_ui = build_ui.clone();
-        when(move || lang.get() != "en", move || zh_ui())
-            .otherwise(move || en_ui())
+        when(move || about_open.get(), move || {
+            about_page(
+                lang,
+                about_open,
+                "发送端配置 GUI",
+                "Sender config GUI",
+            )
+        })
+        .otherwise(move || {
+            when(move || lang.get() != "en", move || zh_ui())
+                .otherwise(move || en_ui())
+        })
     };
 
     // The layout is designed for 660×660; prevent the compositor from letting

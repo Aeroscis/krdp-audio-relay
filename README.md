@@ -165,6 +165,8 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * **不提供输出设备填写**：声音固定播放到系统默认输出设备（`--output` 只保留在无头 CLI 里供测试/高级用途）。
 * 只显示连接状态与延迟（播放缓冲 + 输出设备延迟，每 1 s 刷新）；不显示帧数、字节数、队列等内部计数。
 * 右上角可切换 中文 / English；窗口标题、界面文字、托盘菜单与窗口图标随语言设置。
+* 右上角有“关于 / About”按钮：关于页显示软件版本号（`v0.1.0 · 接收端 GUI`）、项目地址
+  `https://github.com/Aeroscis/krdp-audio-relay`、界面框架、传输协议和功能说明，带“返回 / 关闭”。
 * 不包含任何发送端配置 / daemon 控制功能。
 
 **发送端配置 GUI（`krdp-audio-relay-send-gui`，仅 Linux）**
@@ -180,6 +182,8 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * `保存并应用` 在所有设置项下方最右侧，保存整份配置：daemon 运行中优先走 Unix socket `set_config`
   （重写 `sender.json`、端口/bind 立即重绑、采集源/编码对新连接生效）；daemon 未运行则直接写文件。
 * 状态区只显示：监听地址 / 接收端连接 / 延迟（接收端上报，来自接收端的 `STATS`）——不显示发送帧数/字节数。
+* 右上角有“关于 / About”按钮（在语言切换左侧）：关于页显示软件版本号（`v0.1.0 · 发送端配置 GUI`）、
+  项目地址、界面框架、传输协议和功能说明，带“返回 / 关闭”。
 * 与接收端 GUI 完全解耦：两者都在时是三个独立进程（daemon + send-gui + recv-gui），
   Linux 本地回环测试应同时启动这三个（或无头 CLI 替换 recv-gui）。
 

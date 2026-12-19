@@ -181,6 +181,9 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
 * Shows only the connection state and latency (playout buffer + output device, refreshed every second);
   no frame counts, byte counts, queue or other internal counters.
 * The top-right 中文 / English switch updates the window title, UI text and tray menu.
+* The top-right "关于 / About" button opens an About page showing the software version
+  (`v0.1.0 · Receiver GUI`), project URL `https://github.com/Aeroscis/krdp-audio-relay`, UI
+  framework, transport protocol and description, with Back / Close buttons.
 * Contains no sender-side configuration or daemon control.
 
 **Sender config GUI (`krdp-audio-relay-send-gui`, Linux only)**
@@ -201,6 +204,9 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   port/bind immediately, applies source/codec to new connections); with the daemon stopped it writes the file.
 * Status rows show only listen address / receiver connection / latency (reported by the receiver via
   `STATS`) — no frame/byte counters.
+* The top-right "关于 / About" button (left of the language switch) opens an About page showing the
+  software version (`v0.1.0 · Sender config GUI`), project URL, UI framework, transport protocol
+  and description, with Back / Close buttons.
 * Fully decoupled from the receiver GUI: with both running there are three independent processes
   (daemon + send-gui + recv-gui); a Linux local loopback test should start all three (or use the headless
   CLI in place of recv-gui).
