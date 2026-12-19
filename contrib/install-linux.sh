@@ -39,8 +39,8 @@ install -m 644 "${REPO}/contrib/systemd/krdp-audio-relayd.service" "${UNIT_DIR}/
 install -m 644 "${REPO}/contrib/autostart/krdp-audio-relay-recv-gui.desktop" "${AUTOSTART_DIR}/krdp-audio-relay-recv-gui.desktop"
 install -m 644 "${REPO}/contrib/applications/org.aeroscis.krdpaudio.sender.desktop" "${APP_DIR}/org.aeroscis.krdpaudio.sender.desktop"
 install -m 644 "${REPO}/contrib/applications/org.aeroscis.krdpaudio.receiver.desktop" "${APP_DIR}/org.aeroscis.krdpaudio.receiver.desktop"
-install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.sender.png" "${ICON_DIR}/org.aeroscis.krdpaudio.sender.png"
-install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.receiver.png" "${ICON_DIR}/org.aeroscis.krdpaudio.receiver.png"
+install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.sender.png" "${ICON_DIR}/krdp-audio-relay-sender.png"
+install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.receiver.png" "${ICON_DIR}/krdp-audio-relay-receiver.png"
 
 # Make the sink usable in the current PipeWire session immediately; the
 # drop-in above makes it persistent after the next PipeWire restart / login.
