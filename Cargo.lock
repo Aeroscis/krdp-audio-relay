@@ -386,17 +386,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "krdp-audio-cli"
+name = "krdp-audio-relay-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "krdp-audio-core",
+ "krdp-audio-relay-core",
  "serde_json",
 ]
 
 [[package]]
-name = "krdp-audio-core"
+name = "krdp-audio-relay-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",

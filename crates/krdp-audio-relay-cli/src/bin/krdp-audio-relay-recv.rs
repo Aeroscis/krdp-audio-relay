@@ -1,15 +1,15 @@
-//! `krdp-audio-recv` — headless receiver (useful for Linux loopback tests and as a
+//! `krdp-audio-relay-recv` — headless receiver (useful for Linux loopback tests and as a
 //! tray-less fallback; the NSH GUI app uses the same core receiver engine).
 
 use anyhow::Result;
 use clap::Parser;
-use krdp_audio_core::{ReceiverConfig, ReceiverHandle};
+use krdp_audio_relay_core::{ReceiverConfig, ReceiverHandle};
 use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
 #[derive(Parser, Debug)]
-#[command(name = "krdp-audio-recv", version, about = "KRdp Audio Relay 接收端（命令行）")]
+#[command(name = "krdp-audio-relay-recv", version, about = "KRdp Audio Relay 接收端（命令行）")]
 struct Args {
     /// 发送端地址
     #[arg(long, default_value = "127.0.0.1")]
@@ -34,7 +34,7 @@ struct Args {
     stats_interval: u64,
 }
 
-fn print_status(prefix: &str, s: &krdp_audio_core::ReceiverStatus) {
+fn print_status(prefix: &str, s: &krdp_audio_relay_core::ReceiverStatus) {
     let est = s.queued_ms as f64 + s.device_latency_ms;
     println!(
         "{prefix} connected={} server={} output={} codec={} recv={} decoded={} played={} dropped={} underruns={} queue={}ms dev_latency={:.1}ms est_playout_latency={:.1}ms last_error={:?}",

@@ -1,12 +1,12 @@
 [Unit]
-Description=KRdp Audio Relay sender daemon (streams the krdp_audio monitor over TCP)
+Description=KRdp Audio Relay sender daemon (streams the krdp_audio_relay monitor over TCP)
 Documentation=https://github.com/aeroscis/krdp-audio-relay
 After=pipewire.service pipewire-pulse.service
 Wants=pipewire-pulse.service
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/krdp-audiod
+ExecStart=%h/.local/bin/krdp-audio-relayd
 Restart=on-failure
 RestartSec=2
 

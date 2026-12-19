@@ -285,7 +285,7 @@ fn connect_and_run(
 ) -> Result<()> {
     let addr = format!("{}:{}", config.host, config.port);
     let mut stream = TcpStream::connect(&addr)
-        .with_context(|| format!("连接发送端 {addr} 失败（krdp-audiod 是否已启动？）"))?;
+        .with_context(|| format!("连接发送端 {addr} 失败（krdp-audio-relayd 是否已启动？）"))?;
     stream.set_nodelay(true).ok();
     stream
         .set_read_timeout(Some(Duration::from_millis(100)))

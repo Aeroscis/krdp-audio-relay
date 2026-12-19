@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/krdp-audio-core", "crates/krdp-audio-cli"]
+members = ["crates/krdp-audio-relay-core", "crates/krdp-audio-relay-cli"]
 exclude = ["ui"]
 
 [profile.release]

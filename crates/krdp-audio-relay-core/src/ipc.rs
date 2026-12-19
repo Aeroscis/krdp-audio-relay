@@ -1,4 +1,4 @@
-//! Local control protocol between the Linux sender daemon (`krdp-audiod`) and a
+//! Local control protocol between the Linux sender daemon (`krdp-audio-relayd`) and a
 //! UI frontend, over a Unix domain socket using newline-delimited JSON.
 
 use crate::config::{daemon_socket_path, SenderConfig};
@@ -92,6 +92,6 @@ pub fn request(socket: Option<&Path>, req: &IpcRequest) -> io::Result<IpcRespons
 pub fn request(_socket: Option<&Path>, _req: &IpcRequest) -> io::Result<IpcResponse> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "krdp-audiod 控制接口仅支持 Linux",
+        "krdp-audio-relayd 控制接口仅支持 Linux",
     ))
 }

@@ -1,7 +1,7 @@
 //! KRdp Audio Relay — NSH (Native Shell) tray/window frontend.
 //!
-//! Runs on Linux (receiver + optional control UI for the `krdp-audiod` daemon)
-//! and on Windows (receiver + tray). The audio engine lives in `krdp-audio-core`.
+//! Runs on Linux (receiver + optional control UI for the `krdp-audio-relayd` daemon)
+//! and on Windows (receiver + tray). The audio engine lives in `krdp-audio-relay-core`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -14,10 +14,10 @@ use nsh_core::element::desktop::{
 };
 use nsh_core::prelude::*;
 
-use krdp_audio_core::config::{
+use krdp_audio_relay_core::config::{
     load_json_or_default, receiver_config_path, save_json, Codec, ReceiverConfig, SenderConfig,
 };
-use krdp_audio_core::{ReceiverHandle, ReceiverStatus};
+use krdp_audio_relay_core::{ReceiverHandle, ReceiverStatus};
 
 // Embedded as a data URI: NSH's Linux tray loader does not resolve `asset:`
 // paths, while `data:` sources work on every desktop backend.
@@ -140,9 +140,9 @@ pub fn App() -> impl IntoElement {
     #[cfg(target_os = "linux")]
     {
         set_interval(Duration::from_millis(700), move || {
-            match krdp_audio_core::ipc::request(
+            match krdp_audio_relay_core::ipc::request(
                 None,
-                &krdp_audio_core::ipc::IpcRequest::Status,
+                &krdp_audio_relay_core::ipc::IpcRequest::Status,
             ) {
                 Ok(resp) if resp.ok => {
                     if let Some(st) = resp.status {
@@ -177,7 +177,7 @@ pub fn App() -> impl IntoElement {
                     tx_running.set(false);
                     tx_loaded.set(false);
                     tx_status.set(format!(
-                        "krdp-audiod 未运行或无法连接控制 socket：{e}"
+                        "krdp-audio-relayd 未运行或无法连接控制 socket：{e}"
                     ));
                     tx_error.set(String::new());
                 }
@@ -262,7 +262,7 @@ pub fn App() -> impl IntoElement {
             .child(field(
                 "输出设备（留空 = 系统默认）",
                 rx_output,
-                "默认输出；Linux 可填 sink 名，如 krdp_audio_out",
+                "默认输出；Linux 可填 sink 名，如 krdp_audio_relay_out",
             ))
             .child(
                 view()
@@ -349,7 +349,7 @@ pub fn App() -> impl IntoElement {
                         .items_center()
                         .justify_between()
                         .child(
-                            text("发送端 · Linux daemon（krdp-audiod）")
+                            text("发送端 · Linux daemon（krdp-audio-relayd）")
                                 .text_sm()
                                 .text_color(rgb(0xffffff)),
                         )
@@ -379,7 +379,7 @@ pub fn App() -> impl IntoElement {
                         .child(
                             view()
                                 .flex_1()
-                                .child(field("采集源（monitor）", tx_source, "krdp_audio.monitor")),
+                                .child(field("采集源（monitor）", tx_source, "krdp_audio_relay.monitor")),
                         )
                         .child(view().flex_1().child(field("监听端口", tx_port, "47800"))),
                 )
@@ -410,9 +410,9 @@ pub fn App() -> impl IntoElement {
                                 codec,
                                 bitrate: tx_bitrate.get(),
                             };
-                            match krdp_audio_core::ipc::request(
+                            match krdp_audio_relay_core::ipc::request(
                                 None,
-                                &krdp_audio_core::ipc::IpcRequest::SetConfig { config: cfg },
+                                &krdp_audio_relay_core::ipc::IpcRequest::SetConfig { config: cfg },
                             ) {
                                 Ok(resp) if resp.ok => tx_error.set(String::new()),
                                 Ok(resp) => tx_error
@@ -460,7 +460,7 @@ pub fn App() -> impl IntoElement {
                     .text_color(rgb(0xffffff)),
             )
             .child(
-                text("发送端 daemon（krdp-audiod）需要 PipeWire/PulseAudio，仅支持 Linux；本端作为接收端使用。")
+                text("发送端 daemon（krdp-audio-relayd）需要 PipeWire/PulseAudio，仅支持 Linux；本端作为接收端使用。")
                     .text_xs()
                     .text_color(rgb(0x9a9aa5)),
             );

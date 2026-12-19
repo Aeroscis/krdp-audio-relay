@@ -13,7 +13,7 @@ use nsh_platform_windows as platform;
 fn main() -> impl std::process::Termination {
     env_logger::init();
     platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<krdp_audio_ui::App>()),
+        platform::AppSource::Rust(platform::Root::of::<krdp_audio_relay_ui::App>()),
         platform::AppOptions {
             title: "KRdp Audio Relay".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]

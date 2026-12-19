@@ -1,19 +1,19 @@
-//! `krdp-audiod` — Linux sender daemon for KRdp Audio Relay.
+//! `krdp-audio-relayd` — Linux sender daemon for KRdp Audio Relay.
 
 use anyhow::{anyhow, Result};
 use clap::Parser;
-use krdp_audio_core::config::{daemon_socket_path, sender_config_path};
-use krdp_audio_core::sender::{run_daemon, DaemonOptions};
-use krdp_audio_core::Codec;
+use krdp_audio_relay_core::config::{daemon_socket_path, sender_config_path};
+use krdp_audio_relay_core::sender::{run_daemon, DaemonOptions};
+use krdp_audio_relay_core::Codec;
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
-#[command(name = "krdp-audiod", version, about = "KRdp Audio Relay 发送端守护进程（Linux）")]
+#[command(name = "krdp-audio-relayd", version, about = "KRdp Audio Relay 发送端守护进程（Linux）")]
 struct Args {
-    /// 配置文件路径（默认 ~/.config/krdp-audio/sender.json）
+    /// 配置文件路径（默认 ~/.config/krdp-audio-relay/sender.json）
     #[arg(long)]
     config: Option<PathBuf>,
-    /// UI 控制 socket 路径（默认 $XDG_RUNTIME_DIR/krdp-audiod.sock）
+    /// UI 控制 socket 路径（默认 $XDG_RUNTIME_DIR/krdp-audio-relayd.sock）
     #[arg(long)]
     socket: Option<PathBuf>,
     /// 监听地址，覆盖配置
@@ -22,7 +22,7 @@ struct Args {
     /// 监听端口，覆盖配置
     #[arg(long)]
     port: Option<u16>,
-    /// 采集源（例如 krdp_audio.monitor），覆盖配置
+    /// 采集源（例如 krdp_audio_relay.monitor），覆盖配置
     #[arg(long)]
     source: Option<String>,
     /// 编码：opus 或 pcm，覆盖配置
@@ -48,6 +48,6 @@ fn main() -> Result<()> {
         codec,
         bitrate: args.bitrate,
     };
-    println!("[krdp-audiod] 启动 (配置: {})", opts.config_path.display());
+    println!("[krdp-audio-relayd] 启动 (配置: {})", opts.config_path.display());
     run_daemon(opts)
 }

@@ -23,7 +23,7 @@ fn err_text(e: libpulse_binding::error::PAErr) -> String {
 }
 
 /// Captures 10 ms s16le stereo frames from a PulseAudio/PipeWire source
-/// (e.g. `krdp_audio.monitor`).
+/// (e.g. `krdp_audio_relay.monitor`).
 pub struct Capture {
     simple: Simple,
 }
@@ -39,7 +39,7 @@ impl Capture {
         };
         let simple = Simple::new(
             None,
-            "krdp-audiod",
+            "krdp-audio-relayd",
             Direction::Record,
             Some(source),
             "KRdp Audio Relay capture",
@@ -75,7 +75,7 @@ impl Playback {
         };
         let simple = Simple::new(
             None,
-            "krdp-audio",
+            "krdp-audio-relay",
             Direction::Playback,
             sink,
             "KRdp Audio Relay playback",

@@ -3,7 +3,7 @@
 //! The crate is split into:
 //! * [`protocol`] — framed Opus/PCM stream over TCP
 //! * [`config`] — JSON configs and path helpers
-//! * [`sender`] — Linux sender daemon (`krdp-audiod`)
+//! * [`sender`] — Linux sender daemon (`krdp-audio-relayd`)
 //! * [`receiver`] — cross-platform receiver engine
 //! * [`ipc`] — local Unix-socket control protocol between daemon and UI
 //! * [`pulse`] — Linux audio backend (PipeWire/PulseAudio via libpulse-simple)

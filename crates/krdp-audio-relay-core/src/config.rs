@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_PORT: u16 = 47800;
 pub const DEFAULT_BIND: &str = "0.0.0.0";
-pub const VIRTUAL_SINK_NAME: &str = "krdp_audio";
+pub const VIRTUAL_SINK_NAME: &str = "krdp_audio_relay";
 pub const VIRTUAL_SINK_DESCRIPTION: &str = "KRdp Audio Relay (Remote)";
-pub const VIRTUAL_SOURCE: &str = "krdp_audio.monitor";
+pub const VIRTUAL_SOURCE: &str = "krdp_audio_relay.monitor";
 pub const DEFAULT_BUFFER_MS: u32 = 40;
 pub const DEFAULT_BITRATE: u32 = 128_000;
 pub const MIN_BITRATE: u32 = 6_000;
@@ -63,11 +63,11 @@ impl Codec {
     }
 }
 
-/// Sender (Linux daemon) configuration. Stored in `~/.config/krdp-audio/sender.json`.
+/// Sender (Linux daemon) configuration. Stored in `~/.config/krdp-audio-relay/sender.json`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct SenderConfig {
-    /// PipeWire/PulseAudio source to capture. Usually `krdp_audio.monitor`
+    /// PipeWire/PulseAudio source to capture. Usually `krdp_audio_relay.monitor`
     /// (the monitor of the optional virtual sink) or `auto_null.monitor`.
     pub source: String,
     /// Address to listen on for receivers.
@@ -107,8 +107,8 @@ impl SenderConfig {
     }
 }
 
-/// Receiver configuration. Stored in `~/.config/krdp-audio/receiver.json` on Linux;
-/// on Windows the NSH UI keeps its own last-used values.
+/// Receiver configuration. Stored in `~/.config/krdp-audio-relay/receiver.json` on Linux
+/// and `%APPDATA%\krdp-audio-relay\receiver.json` on Windows.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct ReceiverConfig {
@@ -150,9 +150,9 @@ impl ReceiverConfig {
     }
 }
 
-/// `$KRDP_AUDIO_CONFIG_DIR`, else `$XDG_CONFIG_HOME/krdp-audio`, else `~/.config/krdp-audio`.
+/// `$KRDP_AUDIO_RELAY_CONFIG_DIR`, else `$XDG_CONFIG_HOME/krdp-audio-relay`, else `~/.config/krdp-audio-relay`.
 pub fn config_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("KRDP_AUDIO_CONFIG_DIR") {
+    if let Some(d) = std::env::var_os("KRDP_AUDIO_RELAY_CONFIG_DIR") {
         if !d.is_empty() {
             return PathBuf::from(d);
         }
@@ -161,17 +161,17 @@ pub fn config_dir() -> PathBuf {
     {
         if let Some(d) = std::env::var_os("APPDATA") {
             if !d.is_empty() {
-                return PathBuf::from(d).join("krdp-audio");
+                return PathBuf::from(d).join("krdp-audio-relay");
             }
         }
-        return home_dir().join("AppData").join("Roaming").join("krdp-audio");
+        return home_dir().join("AppData").join("Roaming").join("krdp-audio-relay");
     }
     if let Some(d) = std::env::var_os("XDG_CONFIG_HOME") {
         if !d.is_empty() {
-            return PathBuf::from(d).join("krdp-audio");
+            return PathBuf::from(d).join("krdp-audio-relay");
         }
     }
-    home_dir().join(".config").join("krdp-audio")
+    home_dir().join(".config").join("krdp-audio-relay")
 }
 
 pub fn home_dir() -> PathBuf {
@@ -195,7 +195,7 @@ pub fn receiver_config_path() -> PathBuf {
 
 /// Runtime directory for the daemon's control socket.
 pub fn runtime_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("KRDP_AUDIO_RUNTIME_DIR") {
+    if let Some(d) = std::env::var_os("KRDP_AUDIO_RELAY_RUNTIME_DIR") {
         if !d.is_empty() {
             return PathBuf::from(d);
         }
@@ -209,14 +209,14 @@ pub fn runtime_dir() -> PathBuf {
     std::env::temp_dir()
 }
 
-/// Path of the daemon's Unix control socket (`$KRDP_AUDIO_SOCKET` overrides).
+/// Path of the daemon's Unix control socket (`$KRDP_AUDIO_RELAY_SOCKET` overrides).
 pub fn daemon_socket_path() -> PathBuf {
-    if let Some(s) = std::env::var_os("KRDP_AUDIO_SOCKET") {
+    if let Some(s) = std::env::var_os("KRDP_AUDIO_RELAY_SOCKET") {
         if !s.is_empty() {
             return PathBuf::from(s);
         }
     }
-    runtime_dir().join("krdp-audiod.sock")
+    runtime_dir().join("krdp-audio-relayd.sock")
 }
 
 /// Load JSON, falling back to `Default` when missing or unreadable/corrupt.

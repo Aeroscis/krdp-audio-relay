@@ -2,6 +2,6 @@
 Type=Application
 Name=KRdp Audio Relay
 Comment=KRdp Audio Relay receiver and sender control (tray)
-Exec=sh -c 'exec "$HOME/.local/bin/krdp-audio-ui"'
+Exec=sh -c 'exec "$HOME/.local/bin/krdp-audio-relay-ui"'
 X-GNOME-Autostart-enabled=true
 NoDisplay=false

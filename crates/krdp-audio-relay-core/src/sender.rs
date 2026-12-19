@@ -140,7 +140,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                 let mut stream = match stream {
                     Ok(s) => s,
                     Err(e) => {
-                        eprintln!("[krdp-audiod] 控制 socket accept 失败: {e}");
+                        eprintln!("[krdp-audio-relayd] 控制 socket accept 失败: {e}");
                         continue;
                     }
                 };
@@ -184,7 +184,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                     return IpcResponse::err(msg);
                 }
                 println!(
-                    "[krdp-audiod] 配置已更新: source={} bind={} port={} codec={} bitrate={}",
+                    "[krdp-audio-relayd] 配置已更新: source={} bind={} port={} codec={} bitrate={}",
                     new_config.source,
                     new_config.bind,
                     new_config.port,
@@ -221,7 +221,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
         )
         .write_to(&mut stream)
         {
-            eprintln!("[krdp-audiod] 发送 HELLO 失败: {e}");
+            eprintln!("[krdp-audio-relayd] 发送 HELLO 失败: {e}");
             return Ok(());
         }
 
@@ -238,7 +238,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
             let payload = encoder.encode(&buf).context("编码音频帧失败")?;
             let frame = Frame::new(KIND_AUDIO, config.codec.id(), seq, timestamp, payload);
             if let Err(e) = frame.write_to(&mut stream) {
-                println!("[krdp-audiod] 接收端 {peer} 写入失败（可能已断开）: {e}");
+                println!("[krdp-audio-relayd] 接收端 {peer} 写入失败（可能已断开）: {e}");
                 return Ok(());
             }
             {
@@ -280,7 +280,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                         inner.status.last_error = None;
                     }
                     println!(
-                        "[krdp-audiod] 正在监听 {addr} (采集源: {}, 编码: {})",
+                        "[krdp-audio-relayd] 正在监听 {addr} (采集源: {}, 编码: {})",
                         config.source,
                         config.codec.label()
                     );
@@ -288,7 +288,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                 }
                 Err(e) => {
                     let msg = format!("监听 {}:{} 失败: {e}", config.bind, config.port);
-                    eprintln!("[krdp-audiod] {msg}");
+                    eprintln!("[krdp-audio-relayd] {msg}");
                     let mut inner = shared.inner.lock().unwrap();
                     inner.status.listening = false;
                     inner.status.listen_addr = format!("{}:{}", config.bind, config.port);
@@ -305,7 +305,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
         match l.accept() {
             Ok((stream, peer)) => {
                 if shared.active.swap(true, Ordering::SeqCst) {
-                    println!("[krdp-audiod] 已有一个接收端，拒绝新连接 {peer}");
+                    println!("[krdp-audio-relayd] 已有一个接收端，拒绝新连接 {peer}");
                     let _ = stream.shutdown(Shutdown::Both);
                     continue;
                 }
@@ -317,7 +317,7 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                     inner.status.bytes_sent = 0;
                     inner.status.last_error = None;
                 }
-                println!("[krdp-audiod] 接收端已连接: {peer}");
+                println!("[krdp-audio-relayd] 接收端已连接: {peer}");
                 let shared2 = shared.clone();
                 let config_snapshot = config.clone();
                 thread::spawn(move || {
@@ -327,19 +327,19 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                         inner.status.client = None;
                         if let Err(e) = outcome {
                             let msg = format!("{e:#}");
-                            eprintln!("[krdp-audiod] 会话结束: {msg}");
+                            eprintln!("[krdp-audio-relayd] 会话结束: {msg}");
                             inner.status.last_error = Some(msg);
                         }
                     }
                     shared2.active.store(false, Ordering::SeqCst);
-                    println!("[krdp-audiod] 接收端已断开: {peer}");
+                    println!("[krdp-audio-relayd] 接收端已断开: {peer}");
                 });
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(10));
             }
             Err(e) => {
-                eprintln!("[krdp-audiod] accept 失败: {e}");
+                eprintln!("[krdp-audio-relayd] accept 失败: {e}");
                 thread::sleep(Duration::from_millis(100));
             }
         }
@@ -351,5 +351,5 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
 
 #[cfg(not(target_os = "linux"))]
 pub fn run_daemon(_opts: DaemonOptions) -> anyhow::Result<()> {
-    anyhow::bail!("krdp-audiod 仅支持 Linux（采集端需要 PipeWire/PulseAudio）")
+    anyhow::bail!("krdp-audio-relayd 仅支持 Linux（采集端需要 PipeWire/PulseAudio）")
 }
