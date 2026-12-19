@@ -15,9 +15,12 @@ plays it with a small native process and ships an NSH native tray/settings UI.
 The sender side is split into **three independent processes**: a headless sender daemon, a sender
 config GUI and a receiver GUI; the sender config GUI and receiver GUI are not merged (a local Linux
 loopback test starts all three processes).
-Both GUIs have colored native icons (blue for the sender, teal for the receiver) and a
-**Chinese / English language switch** in the top-right corner (the choice is saved to
-`~/.config/krdp-audio-relay/ui.json`; the window title follows it).
+Both GUIs share the same icon core (white speaker + sound waves); only the background colour and the
+top-right corner badge differ: blue + small speaker badge for the sender, teal + small headphones badge
+for the receiver. Both have a **Chinese / English language switch** in the top-right corner (the choice
+is saved to `~/.config/krdp-audio-relay/ui.json`; the window title follows it). The window title matches
+the big heading at the top-left of the content: `KRdp Audio Relay · 发送端` / `KRdp Audio Relay · 接收端`
+(English `KRdp Audio Relay · Sender` / `KRdp Audio Relay · Receiver`).
 
 ```
 Apps ──► PipeWire sink "krdp_audio_relay" (KRdp Audio Relay (Remote))
@@ -70,7 +73,7 @@ audio_http.py                       legacy browser HTTP audio stream (fallback o
 | Item | Choice |
 |---|---|
 | Language | **Rust** (core + NSH UI, one language end to end; NSH is a Rust native UI framework) |
-| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only); Chinese/English switch, blue sender icon / teal receiver icon |
+| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only); Chinese/English switch, same-core icons (blue sender + speaker badge / teal receiver + headphones badge) |
 | Process model | **Three independent processes**: sender daemon `krdp-audio-relayd` + sender config GUI `krdp-audio-relay-send-gui` + receiver GUI `krdp-audio-relay-recv-gui`; the headless receiver CLI `krdp-audio-relay-recv` is separate. The sender config GUI and receiver GUI are not merged |
 | Transport | **TCP**; the sender listens and the receiver connects (avoids inbound Windows firewall prompts and makes an SSH tunnel / TLS wrapper easy later) |
 | Codec | **Opus** by default: 10 ms, 48 kHz stereo, CBR 128 kbps; `--codec pcm` switches to PCM s16le (debug / plain LAN) |
@@ -197,8 +200,9 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   (daemon + send-gui + recv-gui); a Linux local loopback test should start all three (or use the headless
   CLI in place of recv-gui).
 
-**Icons**: sender is a blue rounded square with a white speaker/sound waves and an outgoing arrow;
-receiver is a teal rounded square with white headphones and an incoming arrow. The icons are used for
+**Icons**: both share the identical core artwork (white speaker + sound waves); only the rounded-square
+background and the top-right circular badge differ: blue background + blue small speaker badge for the
+sender, teal background + teal small headphones badge for the receiver. The icons are used for
 the window title bar (via `.desktop` + the hicolor icon theme), Linux launchers and NSH packaging; plain
 Windows `cargo build` embeds `assets/icon.ico` via `ui-recv/build.rs` + `winresource`.
 
@@ -266,8 +270,9 @@ TCP 127.0.0.1:47800 → `krdp-audio-relay-recv --output krdp_audio_relay_out` �
   `krdp-audio-relay-send-gui` + `krdp-audio-relay-recv-gui`) at the same time; the receiver GUI's GTK window
   and process are stable and its tray registers with Plasma via StatusNotifierItem
   (`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`), with no warnings in the log.
-* GUI iteration (2026-12-19 evening, screenshot-verified): the sender title bar shows the blue icon and the
-  receiver the teal icon; the Chinese/English switch updates the window title and UI text (persisted in
+* GUI iteration (2026-12-19 evening, screenshot-verified): the sender title bar shows the blue same-core icon
+  (small speaker badge) and the receiver the teal same-core icon (small headphones badge); the window title
+  matches the big content heading (`KRdp Audio Relay · 发送端/接收端`); the Chinese/English switch updates the window title and UI text (persisted in
   `ui.json`); the sender's "Stop sender" / "Save & apply" placement is correct and the long status no longer
   overlaps/wraps badly; the receiver has no output-device input and shows the pre-buffer field and latency.
   Latency feedback measured: while a CLI receiver reported `est_playout_latency≈22 ms`, the daemon `status`

@@ -13,8 +13,10 @@ Linux 端把某个音频输出设备（推荐常驻虚拟 sink）的声音以 Op
 对端（Windows / Linux）用很小的原生进程播放，并带 NSH 原生托盘/设置界面。
 发送端拆成 **三个独立进程**：无头发送 daemon、发送端配置 GUI、接收端 GUI；发送配置 GUI
 与接收 GUI 不合并（Linux 本地回环就是同时启动这三个进程）。
-两个 GUI 各有配色的原生图标（发送端蓝色、接收端青绿色），界面为**中 / 英文可切换**（窗口右上角，
-选择保存到 `~/.config/krdp-audio-relay/ui.json`，窗口标题随之切换）。
+两个 GUI 图标核心元素相同（白色扬声器 + 声波），仅底色和右上角角标不同：发送端蓝色 + 小喇叭角标，
+接收端青绿色 + 小耳机角标。界面为**中 / 英文可切换**（窗口右上角，选择保存到
+`~/.config/krdp-audio-relay/ui.json`，窗口标题随之切换）；窗口标题与正文左上角大标题一致，格式为
+`KRdp Audio Relay · 发送端` / `KRdp Audio Relay · 接收端`（英文 `KRdp Audio Relay · Sender` / `· Receiver`）。
 
 ```
 应用 ──► PipeWire sink "krdp_audio_relay" (KRdp Audio Relay (Remote))
@@ -63,7 +65,7 @@ audio_http.py                       旧的浏览器 HTTP 音频流方案（legac
 | 项目 | 选择 |
 |---|---|
 | 语言 | **Rust**（核心 + NSH UI，全栈一种语言；NSH 是 Rust 原生 UI 框架） |
-| 界面 | **NSH 0.9.0 原生界面，两个独立 app**：`krdp-audio-relay-recv-gui`（接收端 + 托盘，Windows/Linux）与 `krdp-audio-relay-send-gui`（发送端配置，仅 Linux）；中/英文切换，发送端蓝色图标 / 接收端青绿色图标 |
+| 界面 | **NSH 0.9.0 原生界面，两个独立 app**：`krdp-audio-relay-recv-gui`（接收端 + 托盘，Windows/Linux）与 `krdp-audio-relay-send-gui`（发送端配置，仅 Linux）；中/英文切换，同核心图标（发送端蓝色+喇叭角标 / 接收端青绿色+耳机角标） |
 | 进程模型 | **三个独立进程**：发送 daemon `krdp-audio-relayd` + 发送配置 GUI `krdp-audio-relay-send-gui` + 接收 GUI `krdp-audio-relay-recv-gui`；无头接收 CLI `krdp-audio-relay-recv` 另算。发送配置 GUI 与接收 GUI 不合并 |
 | 传输 | **TCP**，发送端监听、接收端连接（不被 Windows 入站防火墙拦、便于以后套 SSH 隧道/TLS） |
 | 编码 | 默认 **Opus** 10 ms、48 kHz 立体声、CBR 128 kbps；`--codec pcm` 可切 PCM s16le（调试/纯 LAN） |
@@ -177,7 +179,8 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * 与接收端 GUI 完全解耦：两者都在时是三个独立进程（daemon + send-gui + recv-gui），
   Linux 本地回环测试应同时启动这三个（或无头 CLI 替换 recv-gui）。
 
-**图标**：发送端为蓝色圆角方块 + 白色扬声器/声波 + 出向箭头；接收端为青绿色圆角方块 + 白色耳机 + 入向箭头。
+**图标**：两者核心图案完全相同（白色扬声器 + 声波），仅圆角方块底色与右上角圆形角标不同：
+发送端蓝色底 + 蓝色小喇叭角标；接收端青绿色底 + 青绿色小耳机角标。
 图标同时用于窗口标题栏（借助 `.desktop` + hicolor 图标主题）、Linux 启动项、NSH 打包图标；Windows 普通
 `cargo build` 通过 `ui-recv/build.rs` + `winresource` 嵌入 `assets/icon.ico`。
 
@@ -234,7 +237,8 @@ module-null-sink` 建了 `krdp_audio_relay` / `krdp_audio_relay_out` 两个测�
   systemd 用户单元实测三个进程（`krdp-audio-relayd` + `krdp-audio-relay-send-gui` + `krdp-audio-relay-recv-gui`）
   可同时运行，接收端 GUI 的 GTK 窗口与进程稳定，托盘通过 StatusNotifierItem 注册到 Plasma
   （`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`），日志无警告。
-* GUI 迭代（2026-12-19 晚，截图核对）：发送端窗口标题栏显示蓝色图标、接收端显示青绿色图标；中/英文切换
+* GUI 迭代（2026-12-19 晚，截图核对）：发送端窗口标题栏显示蓝色同核心图标（小喇叭角标）、接收端显示青绿色同核心图标
+  （小耳机角标）；窗口标题与正文大标题一致（`KRdp Audio Relay · 发送端/接收端`）；中/英文切换
   会更新窗口标题与界面文字（`ui.json` 持久化）；发送端“停止发送端”/“保存并应用”位置正确，长状态不再折行重叠；
   接收端去掉输出设备输入，显示预缓冲字段与延迟。延迟回传实测：CLI 接收端报告 `est_playout_latency≈22 ms`
   时，daemon 的 `status` 中 `peer_total_ms=18, peer_queue_ms=0, peer_device_ms=18`。

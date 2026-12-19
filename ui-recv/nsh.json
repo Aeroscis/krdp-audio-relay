@@ -7,7 +7,7 @@
   "rust": ".",
   "root": "App",
   "window": {
-    "title": "KRdp Audio Relay - 接收端",
+    "title": "KRdp Audio Relay · 接收端",
     "defaultSize": { "width": 640, "height": 500 },
     "minSize": { "width": 520, "height": 420 }
   }

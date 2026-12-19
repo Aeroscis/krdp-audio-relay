@@ -9,7 +9,7 @@ fn main() -> impl std::process::Termination {
     platform::run_app(
         platform::AppSource::Rust(platform::Root::of::<krdp_audio_relay_send_gui::App>()),
         platform::AppOptions {
-            title: "KRdp Audio Relay - 发送端".to_owned(),
+            title: "KRdp Audio Relay · 发送端".to_owned(),
             app_id: "org.aeroscis.krdpaudio.sender".to_owned(),
             size: (660, 660),
             ..Default::default()

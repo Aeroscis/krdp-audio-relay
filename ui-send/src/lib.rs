@@ -795,9 +795,14 @@ pub fn App() -> impl IntoElement {
                                     .flex_1()
                                     .gap_1()
                                     .child(
-                                        text("KRdp Audio Relay")
-                                            .text_xl()
-                                            .text_color(rgb(0xffffff)),
+                                        text(move || {
+                                            format!(
+                                                "KRdp Audio Relay · {}",
+                                                tr(lang.get().as_str(), "发送端", "Sender")
+                                            )
+                                        })
+                                        .text_xl()
+                                        .text_color(rgb(0xffffff)),
                                     )
                                     .child(
                                         text(move || {
@@ -831,11 +836,10 @@ pub fn App() -> impl IntoElement {
     app_window()
         .id("main")
         .title(move || {
-            if lang.get() == "en" {
-                "KRdp Audio Relay - Sender".to_string()
-            } else {
-                "KRdp Audio Relay - 发送端".to_string()
-            }
+            format!(
+                "KRdp Audio Relay · {}",
+                tr(lang.get().as_str(), "发送端", "Sender")
+            )
         })
         .content(content)
 }
