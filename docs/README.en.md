@@ -4,29 +4,38 @@
 
 Repository: <https://github.com/aeroscis/krdp-audio-relay> (product / UI display name: KRdp Audio Relay;
 internal identifiers such as binaries, crates, config directory, socket, virtual sink and environment
-variables are also unified as `krdp-audio-relay*` / `krdp_audio_relay*`; the App ID stays
-`org.aeroscis.krdpaudio`).
+variables are also unified as `krdp-audio-relay*` / `krdp_audio_relay*`; the two GUIs use App IDs
+`org.aeroscis.krdpaudio.sender` and `org.aeroscis.krdpaudio.receiver` respectively).
 
 KRdp (KDE's RDP server) does not support RDP audio redirection yet (KDE bug 491295), so there is no
 sound on the remote side when you access KDE Plasma through KRdp. This project provides a LAN audio
 channel independent of KRdp / RDP: the Linux side sends the audio of an output device (a persistent
 virtual sink is recommended) to the peer as Opus 10 ms frames over TCP; the peer (Windows / Linux)
 plays it with a small native process and ships an NSH native tray/settings UI.
+The sender side is split into **three independent processes**: a headless sender daemon, a sender
+config GUI and a receiver GUI; the sender config GUI and receiver GUI are not merged (a local Linux
+loopback test starts all three processes).
 
 ```
 Apps ──► PipeWire sink "krdp_audio_relay" (KRdp Audio Relay (Remote))
                 │ monitor
                 ▼
-        krdp-audio-relayd  (Linux, headless daemon)
+        krdp-audio-relayd  (Linux, headless sender daemon, process 1)
           capture: libpulse-simple, 10 ms frames
           encode : Opus 10 ms / 48 kHz / stereo / 128 kbps (PCM optional)
           send   : TCP :47800 (the receiver connects)
-                │
-                ▼
-        krdp-audio-relay-ui (NSH, Windows / Linux)
-          receiver engine: small jitter buffer (default 40 ms) → WASAPI / PulseAudio
-          tray + settings window; on Linux also the daemon's control frontend (Unix socket + JSON)
+           ▲                              │
+           │ Unix socket + JSON           │ TCP :47800
+           │ (config/status only)         ▼
+  krdp-audio-relay-send-gui        krdp-audio-relay-recv-gui
+  (Linux, sender config GUI,       (Windows / Linux, receiver GUI + tray,
+   process 2)                       process 3)
+                                      receiver engine: small jitter buffer (default 40 ms)
+                                      → WASAPI / PulseAudio
 ```
+
+There is also `krdp-audio-relay-recv` (headless receiver CLI) for plain script/regression tests; it can
+replace the receiver GUI.
 
 * For **trusted LAN / VPN only**: plaintext transport, no encryption and no public-internet
   traversal (design decision: no public internet for now).
@@ -42,10 +51,11 @@ Apps ──► PipeWire sink "krdp_audio_relay" (KRdp Audio Relay (Remote))
 Cargo.toml                          Rust workspace (core + CLI)
 crates/krdp-audio-relay-core/             protocol, Opus/PCM codecs, Pulse/CPAL backends, sender daemon, receiver engine, IPC
 crates/krdp-audio-relay-cli/              krdp-audio-relayd (sender daemon), krdp-audio-relay-recv (headless receiver)
-ui/                                 NSH (Native Shell 0.9) native UI: tray + receiver + sender control
+ui-recv/                            NSH receiver GUI (Windows / Linux): tray + receiver control
+ui-send/                            NSH sender config GUI (Linux): talks to the daemon over IPC only
 contrib/pipewire/50-krdp-audio-relay.conf PipeWire virtual sink config
 contrib/systemd/krdp-audio-relayd.service systemd user service
-contrib/autostart/krdp-audio-relay-ui.desktop Linux desktop autostart
+contrib/autostart/krdp-audio-relay-recv-gui.desktop Linux desktop autostart (receiver tray)
 contrib/install-linux.sh            one-shot per-user Linux install script
 audio_http.py                       legacy browser HTTP audio stream (fallback only)
 ```
@@ -55,12 +65,13 @@ audio_http.py                       legacy browser HTTP audio stream (fallback o
 | Item | Choice |
 |---|---|
 | Language | **Rust** (core + NSH UI, one language end to end; NSH is a Rust native UI framework) |
-| UI | **NSH 0.9.0 native tray + window** (GTK4 on Linux / Win32 on Windows; the Windows side is a tray GUI) |
+| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only) |
+| Process model | **Three independent processes**: sender daemon `krdp-audio-relayd` + sender config GUI `krdp-audio-relay-send-gui` + receiver GUI `krdp-audio-relay-recv-gui`; the headless receiver CLI `krdp-audio-relay-recv` is separate. The sender config GUI and receiver GUI are not merged |
 | Transport | **TCP**; the sender listens and the receiver connects (avoids inbound Windows firewall prompts and makes an SSH tunnel / TLS wrapper easy later) |
 | Codec | **Opus** by default: 10 ms, 48 kHz stereo, CBR 128 kbps; `--codec pcm` switches to PCM s16le (debug / plain LAN) |
 | Buffering | Receiver prefill `buffer_ms` (default 40 ms); more than `prefill + 4 frames` drops the oldest frame; underruns are filled with silence |
-| Sender structure | Headless `krdp-audio-relayd` (systemd user service) + optional `krdp-audio-relay-ui` frontend over a local Unix socket with JSON |
-| Virtual sink | Persistent via PipeWire config, not the default; the daemon captures `krdp_audio_relay.monitor` by default; the source can be changed in the UI |
+| Sender structure | Headless `krdp-audio-relayd` (systemd user service) + separate `krdp-audio-relay-send-gui` frontend over a local Unix socket with JSON |
+| Virtual sink | Persistent via PipeWire config, not the default; the daemon captures `krdp_audio_relay.monitor` by default; the source can be changed in the sender config GUI |
 | Public internet | Not supported in v1; use WireGuard / Tailscale / SSH tunnel if needed; the protocol header has room for upgrades |
 
 ## Protocol (v1, little-endian)
@@ -88,7 +99,8 @@ TCP frame header, 22 bytes:
 
 ```bash
 cargo build --release --workspace
-cargo build --release --manifest-path ui/Cargo.toml    # NSH UI (needs gtk4 dev package + NSH 0.9 crates)
+cargo build --release --manifest-path ui-recv/Cargo.toml    # receiver GUI (needs gtk4 dev package + NSH 0.9 crates)
+cargo build --release --manifest-path ui-send/Cargo.toml    # sender config GUI (Linux, same requirements)
 ```
 
 Dependencies: Rust (cargo), `libpulse` development files, `opus` development files (`opusic-sys`
@@ -101,10 +113,11 @@ present on the current Arch machine.
 ./contrib/install-linux.sh
 ```
 
-The script builds and installs `krdp-audio-relayd`, `krdp-audio-relay-recv` and `krdp-audio-relay-ui` into
+The script builds and installs `krdp-audio-relayd`, `krdp-audio-relay-recv`,
+`krdp-audio-relay-recv-gui` and `krdp-audio-relay-send-gui` into
 `~/.local/bin`; installs `50-krdp-audio-relay.conf` into `~/.config/pipewire/pipewire.conf.d/`; installs and
 enables the user service `krdp-audio-relayd.service`; installs the desktop autostart entry
-`krdp-audio-relay-ui.desktop`; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
+`krdp-audio-relay-recv-gui.desktop`; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
 immediately with `pactl load-module module-null-sink` (the PipeWire config makes it persistent from
 the next login on).
 
@@ -116,16 +129,19 @@ the next login on).
 pactl load-module module-null-sink sink_name=krdp_audio_relay \
   sink_properties="device.description=KRdp_Audio_Relay_(Remote)"
 
-# 2) Sender daemon (listens on 0.0.0.0:47800, captures krdp_audio_relay.monitor)
+# 2) Process 1: sender daemon (listens on 0.0.0.0:47800, captures krdp_audio_relay.monitor)
 ./target/debug/krdp-audio-relayd
 
 # 3) In the Plasma volume mixer, route the audio you want to forward to "KRdp Audio Relay (Remote)"
 
-# 4) Receiver: command line (local loopback test)
-./target/debug/krdp-audio-relay-recv --host 127.0.0.1 --port 47800 --output krdp_audio_relay_out --stats-interval 1
+# 4) Process 2: sender config GUI (Linux, separate foreground window; closing it does not stop the daemon)
+./ui-send/target/debug/krdp-audio-relay-send-gui
 
-# Or the NSH tray UI (on Linux it is both a receiver and the sender daemon's config frontend)
-./ui/target/debug/krdp-audio-relay-ui
+# 5) Process 3: receiver GUI (Windows / Linux, with tray; use 127.0.0.1:47800 for local loopback)
+./ui-recv/target/debug/krdp-audio-relay-recv-gui
+
+# Optional: headless receiver CLI (for pure command-line/script loopback without the receiver GUI)
+./target/debug/krdp-audio-relay-recv --host 127.0.0.1 --port 47800 --output krdp_audio_relay_out --stats-interval 1
 ```
 
 > Note: `pipewire-pulse`'s `module-null-sink` truncates `device.description` at spaces, so the
@@ -140,19 +156,28 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
 
 `krdp-audio-relay-recv` options: `--host --port --output SINK --buffer-ms 40 --duration SECONDS --wav FILE --stats-interval 1`.
 
-### UI notes
+### GUI notes (two independent GUI processes)
 
+**Receiver GUI (`krdp-audio-relay-recv-gui`, Windows / Linux)**
 * Tray icon (Plasma StatusNotifierItem): left click shows the main window; the menu has
   "显示主窗口 / 退出" (Show main window / Quit).
 * Closing the window only hides it to the tray; use the tray menu "退出" (Quit) to exit the process.
-* Receiver section: enter the sender host/port/output device (empty = default output) and click
+* Enter the sender host/port/output device (empty = default output) and click
   "连接" (Connect). On a successful start the config is saved to `~/.config/krdp-audio-relay/receiver.json`.
   The status refreshes every 300 ms with frame counts, queue ms, device latency, dropped frames /
   underruns / errors.
-* Sender section (Linux only): polls `krdp-audio-relayd` over the Unix socket; lets you change the capture
-  source, port, toggle Opus/PCM and "保存并应用" (Save & apply). The daemon rewrites the config and
-  rebinds the listener (applies to new connections; an existing connection keeps the old config
-  until it disconnects).
+* Contains no sender-side configuration or daemon control.
+
+**Sender config GUI (`krdp-audio-relay-send-gui`, Linux only)**
+* Separate foreground process (closing the window exits it; it neither lives in the tray nor starts/stops the daemon).
+* Polls `krdp-audio-relayd` over the Unix socket; lets you change the capture source, port, toggle Opus/PCM
+  and "保存并应用" (Save & apply). The daemon rewrites the config and rebinds the listener (applies to new
+  connections; an existing connection keeps the old config until it disconnects).
+* `bind` / `bitrate` are not in the GUI; edit `~/.config/krdp-audio-relay/sender.json` or pass
+  `krdp-audio-relayd --bind/--bitrate`.
+* Fully decoupled from the receiver GUI: with both running there are three independent processes
+  (daemon + send-gui + recv-gui); a Linux local loopback test should start all three (or use the headless
+  CLI in place of recv-gui).
 
 ## Windows usage
 
@@ -165,14 +190,14 @@ on a Windows machine**. Steps (either method):
 1. Install Rust (MSVC toolchain; edition 2024 requires Rust ≥ 1.85) and Visual Studio Build Tools
    (C++ workload); the bundled build of `opusic-sys` also needs CMake (usually included with VS,
    otherwise `winget install Kitware.CMake`).
-2. Copy the whole repository to Windows (keep at least `ui/` and `crates/` in their relative positions).
+2. Copy the whole repository to Windows (keep at least `ui-recv/` and `crates/` in their relative positions).
 3. From the repository root:
 
    ```powershell
-   cargo build --release --manifest-path ui\Cargo.toml
+   cargo build --release --manifest-path ui-recv\Cargo.toml
    ```
 
-4. Run `ui\target\release\krdp-audio-relay-ui.exe`. When the window appears, enter the Linux machine's LAN
+4. Run `ui-recv\target\release\krdp-audio-relay-recv-gui.exe`. When the window appears, enter the Linux machine's LAN
    IP (e.g. `192.168.1.100`) and port `47800`, then click "连接" (Connect). If Windows shows a firewall
    prompt on first run, the receiver is making an **outbound** connection, so allowing or cancelling
    it both work. Closing the window hides it to the system tray; exit from the tray menu "退出".
@@ -180,12 +205,13 @@ on a Windows machine**. Steps (either method):
 **Method B: NSH packaging**
 
 ```powershell
-nsh package ui --target windows
+nsh package ui-recv --target windows
 ```
 
-Produces `.nsh\out\KRdp Audio Relay\KRdp Audio Relay.exe` plus a zip and install script (requires the
-NSH CLI and the local Rust/VS toolchain). Because the UI crate depends on `../crates/krdp-audio-relay-core`
-via a relative path, keep the repository layout when packaging.
+Produces `.nsh\out\KRdp Audio Relay Receiver\KRdp Audio Relay Receiver.exe` plus a zip and install script
+(requires the NSH CLI and the local Rust/VS toolchain). Because the `ui-recv` crate depends on
+`../crates/krdp-audio-relay-core` via a relative path, keep the repository layout when packaging. Only the
+receiver GUI runs on Windows; the sender daemon and sender config GUI are Linux-only.
 
 Known unverified points on Windows: there is no Windows toolchain on the development machine, so it
 could not be compiled or run here; `cpal` opens the default output device for 48 kHz stereo f32 (if a
@@ -210,11 +236,13 @@ TCP 127.0.0.1:47800 → `krdp-audio-relay-recv --output krdp_audio_relay_out` �
   latency is on the order of tens of milliseconds — far below the tens of seconds of the browser
   HTTP stream.
 * `{"cmd":"status"}` / `{"cmd":"set_config",...}` were exercised over `krdp-audio-relayd`'s Unix socket:
-  the UI control channel works, and the daemon persists `sender.json` and rebuilds the listener.
-* NSH UI: `cargo build --manifest-path ui/Cargo.toml` passes on Linux; the GTK window starts and the
-  process is stable; the tray registers with Plasma via StatusNotifierItem
-  (`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`), with no warnings in the log. Button
-  clicks in the UI and behavior on Windows have not been automated-tested.
+  the config GUI control channel works, and the daemon persists `sender.json` and rebuilds the listener.
+* NSH GUI (now two separate apps): `ui-recv` and `ui-send` both pass `cargo build` on Linux; transient
+  systemd user units were used to run the three processes (`krdp-audio-relayd` +
+  `krdp-audio-relay-send-gui` + `krdp-audio-relay-recv-gui`) at the same time; the receiver GUI's GTK window
+  and process are stable and its tray registers with Plasma via StatusNotifierItem
+  (`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`), with no warnings in the log. GUI button
+  clicks and behavior on Windows have not been automated-tested.
 
 ## Security boundary
 

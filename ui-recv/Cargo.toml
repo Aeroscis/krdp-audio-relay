@@ -1,5 +1,5 @@
 [package]
-name = "krdp-audio-relay-ui"
+name = "krdp-audio-relay-recv-gui"
 version = "0.1.0"
 edition = "2024"
 publish = false

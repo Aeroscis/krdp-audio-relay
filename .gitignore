@@ -1,7 +1,9 @@
 # Build output
 /target
-/ui/target
-/ui/.nsh
+/ui-recv/target
+/ui-recv/.nsh
+/ui-send/target
+/ui-send/.nsh
 /.nsh
 /.nsh-probe
 

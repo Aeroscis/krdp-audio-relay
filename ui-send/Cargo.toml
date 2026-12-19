@@ -1,0 +1,17 @@
+[package]
+name = "krdp-audio-relay-send-gui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+repository = "https://github.com/aeroscis/krdp-audio-relay"
+
+[workspace]
+
+[dependencies]
+nsh-core = "0.9.0"
+nsh-base = "0.9.0"
+env_logger = "0.11"
+krdp-audio-relay-core = { path = "../crates/krdp-audio-relay-core" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nsh-platform-linux = { version = "0.9.0", default-features = false, features = ["svg", "net"] }

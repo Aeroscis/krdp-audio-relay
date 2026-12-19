@@ -15,18 +15,25 @@ mkdir -p "${BIN_DIR}" "${PW_DIR}" "${UNIT_DIR}" "${AUTOSTART_DIR}"
 echo "[install] building core + CLI (release)..."
 (cd "${REPO}" && cargo build --release --workspace)
 
-echo "[install] building NSH UI (release)..."
-if (cd "${REPO}" && cargo build --release --manifest-path ui/Cargo.toml); then
-    install -m 755 "${REPO}/ui/target/release/krdp-audio-relay-ui" "${BIN_DIR}/krdp-audio-relay-ui"
+echo "[install] building NSH receiver GUI (release)..."
+if (cd "${REPO}" && cargo build --release --manifest-path ui-recv/Cargo.toml); then
+    install -m 755 "${REPO}/ui-recv/target/release/krdp-audio-relay-recv-gui" "${BIN_DIR}/krdp-audio-relay-recv-gui"
 else
-    echo "[install] WARNING: UI build failed; skipping krdp-audio-relay-ui (daemon and CLI are still installed)" >&2
+    echo "[install] WARNING: receiver GUI build failed; skipping krdp-audio-relay-recv-gui (daemon and CLI are still installed)" >&2
+fi
+
+echo "[install] building NSH sender config GUI (release)..."
+if (cd "${REPO}" && cargo build --release --manifest-path ui-send/Cargo.toml); then
+    install -m 755 "${REPO}/ui-send/target/release/krdp-audio-relay-send-gui" "${BIN_DIR}/krdp-audio-relay-send-gui"
+else
+    echo "[install] WARNING: sender config GUI build failed; skipping krdp-audio-relay-send-gui" >&2
 fi
 
 install -m 755 "${REPO}/target/release/krdp-audio-relayd" "${BIN_DIR}/krdp-audio-relayd"
 install -m 755 "${REPO}/target/release/krdp-audio-relay-recv" "${BIN_DIR}/krdp-audio-relay-recv"
 install -m 644 "${REPO}/contrib/pipewire/50-krdp-audio-relay.conf" "${PW_DIR}/50-krdp-audio-relay.conf"
 install -m 644 "${REPO}/contrib/systemd/krdp-audio-relayd.service" "${UNIT_DIR}/krdp-audio-relayd.service"
-install -m 644 "${REPO}/contrib/autostart/krdp-audio-relay-ui.desktop" "${AUTOSTART_DIR}/krdp-audio-relay-ui.desktop"
+install -m 644 "${REPO}/contrib/autostart/krdp-audio-relay-recv-gui.desktop" "${AUTOSTART_DIR}/krdp-audio-relay-recv-gui.desktop"
 
 # Make the sink usable in the current PipeWire session immediately; the
 # drop-in above makes it persistent after the next PipeWire restart / login.
@@ -43,7 +50,7 @@ if command -v systemctl >/dev/null 2>&1; then
 fi
 
 echo "[install] done."
-echo "  binaries : ${BIN_DIR}/krdp-audio-relayd, krdp-audio-relay-recv, krdp-audio-relay-ui"
+echo "  binaries : ${BIN_DIR}/krdp-audio-relayd, krdp-audio-relay-recv, krdp-audio-relay-recv-gui, krdp-audio-relay-send-gui"
 echo "  sink     : $(pactl list short sinks 2>/dev/null | awk '$2=="krdp_audio_relay"{print $2" (id "$1")"}' || true)"
 echo "  service  : $(systemctl --user is-active krdp-audio-relayd.service 2>/dev/null || true)"
 echo "  next     : route apps to \"KRdp Audio Relay (Remote)\" in your mixer, then connect the receiver to this machine's LAN IP:47800"

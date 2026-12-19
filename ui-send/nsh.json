@@ -1,0 +1,13 @@
+{
+  "name": "KRdp Audio Relay Sender",
+  "id": "org.aeroscis.krdpaudio.sender",
+  "version": "0.1.0",
+  "build": 1,
+  "rust": ".",
+  "root": "App",
+  "window": {
+    "title": "KRdp Audio Relay Sender",
+    "defaultSize": { "width": 600, "height": 460 },
+    "minSize": { "width": 480, "height": 360 }
+  }
+}

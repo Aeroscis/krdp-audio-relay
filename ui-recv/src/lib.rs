@@ -1,21 +1,22 @@
-//! KRdp Audio Relay — NSH (Native Shell) tray/window frontend.
+//! KRdp Audio Relay Receiver — NSH (Native Shell) tray/window GUI.
 //!
-//! Runs on Linux (receiver + optional control UI for the `krdp-audio-relayd` daemon)
-//! and on Windows (receiver + tray). The audio engine lives in `krdp-audio-relay-core`.
+//! This is a receiver-only process: it connects to a sender daemon, plays the
+//! received audio on the local output device and stays in the system tray.
+//! Sender configuration is a separate process (`krdp-audio-relay-send-gui`).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
 use nsh_core::desktop::{QuitMode, WindowAttributes};
-use nsh_core::element::input;
 use nsh_core::element::desktop::{
     main_window, quit, set_quit_mode, set_tray, tray, window as app_window, MenuItem,
 };
+use nsh_core::element::input;
 use nsh_core::prelude::*;
 
 use krdp_audio_relay_core::config::{
-    load_json_or_default, receiver_config_path, save_json, Codec, ReceiverConfig, SenderConfig,
+    load_json_or_default, receiver_config_path, save_json, ReceiverConfig,
 };
 use krdp_audio_relay_core::{ReceiverHandle, ReceiverStatus};
 
@@ -23,8 +24,9 @@ use krdp_audio_relay_core::{ReceiverHandle, ReceiverStatus};
 // paths, while `data:` sources work on every desktop backend.
 const TRAY_ICON: &str = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iNTYiIGhlaWdodD0iNTYiIHJ4PSIxNCIgZmlsbD0iIzI1NjNlYiIvPgogIDxwYXRoIGQ9Ik0xNiAyNmg4bDEwLTh2MjhsLTEwLThoLTh6IiBmaWxsPSIjZmZmZmZmIi8+CiAgPHBhdGggZD0iTTQwIDI0YzQgNCA0IDEyIDAgMTZNNDUgMTljNyA3IDcgMTkgMCAyNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjMuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=";
 
-/// UI set registered with NSH and exposed to TSX as `org.aeroscis.krdpaudio/native`.
-#[native_module("org.aeroscis.krdpaudio/native")]
+/// UI set registered with NSH and exposed to TSX as
+/// `org.aeroscis.krdpaudio.receiver/native`.
+#[native_module("org.aeroscis.krdpaudio.receiver/native")]
 fn native(registry: &mut Registry) {
     registry.register::<App>();
 }
@@ -69,9 +71,6 @@ pub fn App() -> impl IntoElement {
     set_quit_mode(QuitMode::Explicit);
     let shown = signal(true);
 
-    // ------------------------------------------------------------------
-    // Receiver state
-    // ------------------------------------------------------------------
     let initial_rx = load_json_or_default::<ReceiverConfig>(&receiver_config_path());
     let rx_buffer_ms = initial_rx.buffer_ms;
     let rx_host = signal(initial_rx.host.clone());
@@ -116,82 +115,12 @@ pub fn App() -> impl IntoElement {
     }
 
     // ------------------------------------------------------------------
-    // Sender daemon state / control (Linux only)
-    // ------------------------------------------------------------------
-    #[cfg(target_os = "linux")]
-    let tx_running = signal(false);
-    #[cfg(target_os = "linux")]
-    let tx_loaded = signal(false);
-    #[cfg(target_os = "linux")]
-    let tx_source = signal(String::new());
-    #[cfg(target_os = "linux")]
-    let tx_port = signal(String::new());
-    #[cfg(target_os = "linux")]
-    let tx_bind = signal(String::from("0.0.0.0"));
-    #[cfg(target_os = "linux")]
-    let tx_codec = signal(String::from("opus"));
-    #[cfg(target_os = "linux")]
-    let tx_bitrate = signal(128_000u32);
-    #[cfg(target_os = "linux")]
-    let tx_status = signal(String::new());
-    #[cfg(target_os = "linux")]
-    let tx_error = signal(String::new());
-
-    #[cfg(target_os = "linux")]
-    {
-        set_interval(Duration::from_millis(700), move || {
-            match krdp_audio_relay_core::ipc::request(
-                None,
-                &krdp_audio_relay_core::ipc::IpcRequest::Status,
-            ) {
-                Ok(resp) if resp.ok => {
-                    if let Some(st) = resp.status {
-                        tx_running.set(true);
-                        if !tx_loaded.get() {
-                            tx_source.set(st.config.source.clone());
-                            tx_port.set(st.config.port.to_string());
-                            tx_bind.set(st.config.bind.clone());
-                            tx_codec.set(match st.config.codec {
-                                Codec::Opus => "opus".to_string(),
-                                Codec::Pcm => "pcm".to_string(),
-                            });
-                            tx_bitrate.set(st.config.bitrate);
-                            tx_loaded.set(true);
-                        }
-                        let client = match &st.client {
-                            Some(c) => format!("接收端 {c} 已连接"),
-                            None => "等待接收端连接".to_string(),
-                        };
-                        tx_status.set(format!(
-                            "daemon 运行中 · {} · {} · 已发送 {} 帧 / {} 字节",
-                            st.listen_addr, client, st.frames_sent, st.bytes_sent
-                        ));
-                        tx_error.set(st.last_error.unwrap_or_default());
-                    }
-                }
-                Ok(resp) => {
-                    tx_running.set(false);
-                    tx_error.set(resp.error.unwrap_or_else(|| "daemon 返回错误".to_string()));
-                }
-                Err(e) => {
-                    tx_running.set(false);
-                    tx_loaded.set(false);
-                    tx_status.set(format!(
-                        "krdp-audio-relayd 未运行或无法连接控制 socket：{e}"
-                    ));
-                    tx_error.set(String::new());
-                }
-            }
-        });
-    }
-
-    // ------------------------------------------------------------------
     // Tray icon + menu
     // ------------------------------------------------------------------
     set_tray(
         tray()
             .icon(TRAY_ICON)
-            .tooltip("KRdp Audio Relay")
+            .tooltip("KRdp Audio Relay Receiver")
             .on_click(move |_| {
                 shown.set(true);
                 main_window().focus();
@@ -332,139 +261,6 @@ pub fn App() -> impl IntoElement {
                     .text_color(rgb(0xf87171)),
             );
 
-        #[cfg(target_os = "linux")]
-        let sender_card = {
-            let codec_toggle_sig = tx_codec;
-            view()
-                .w_full()
-                .gap_3()
-                .px_4()
-                .py_4()
-                .rounded(px(12.0))
-                .bg(rgb(0x1f1f26))
-                .child(
-                    view()
-                        .w_full()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            text("发送端 · Linux daemon（krdp-audio-relayd）")
-                                .text_sm()
-                                .text_color(rgb(0xffffff)),
-                        )
-                        .child(
-                            text(move || {
-                                if tx_running.get() {
-                                    "daemon 运行中"
-                                } else {
-                                    "daemon 未运行"
-                                }
-                            })
-                            .text_xs()
-                            .text_color(move || {
-                                if tx_running.get() {
-                                    rgb(0x34d399)
-                                } else {
-                                    rgb(0x6b7280)
-                                }
-                            }),
-                        ),
-                )
-                .child(
-                    view()
-                        .w_full()
-                        .flex_row()
-                        .gap_3()
-                        .child(
-                            view()
-                                .flex_1()
-                                .child(field("采集源（monitor）", tx_source, "krdp_audio_relay.monitor")),
-                        )
-                        .child(view().flex_1().child(field("监听端口", tx_port, "47800"))),
-                )
-                .child(
-                    view()
-                        .w_full()
-                        .flex_row()
-                        .gap_3()
-                        .items_center()
-                        .child(btn("保存并应用", true, move || {
-                            let source = tx_source.get().trim().to_string();
-                            let port: u16 = match tx_port.get().trim().parse::<u16>() {
-                                Ok(p) if p > 0 => p,
-                                _ => {
-                                    tx_error.set("端口无效（1-65535）".into());
-                                    return;
-                                }
-                            };
-                            let codec = if tx_codec.get() == "pcm" {
-                                Codec::Pcm
-                            } else {
-                                Codec::Opus
-                            };
-                            let cfg = SenderConfig {
-                                source,
-                                bind: tx_bind.get(),
-                                port,
-                                codec,
-                                bitrate: tx_bitrate.get(),
-                            };
-                            match krdp_audio_relay_core::ipc::request(
-                                None,
-                                &krdp_audio_relay_core::ipc::IpcRequest::SetConfig { config: cfg },
-                            ) {
-                                Ok(resp) if resp.ok => tx_error.set(String::new()),
-                                Ok(resp) => tx_error
-                                    .set(resp.error.unwrap_or_else(|| "保存失败".to_string())),
-                                Err(e) => tx_error.set(format!("无法连接 daemon：{e}")),
-                            }
-                        }))
-                        .child(btn("切换编码", false, move || {
-                            let next = if codec_toggle_sig.get() == "pcm" {
-                                "opus"
-                            } else {
-                                "pcm"
-                            };
-                            codec_toggle_sig.set(next.to_string());
-                        }))
-                        .child(
-                            text(move || format!("编码: {}", tx_codec.get()))
-                                .text_xs()
-                                .text_color(rgb(0x9a9aa5)),
-                        ),
-                )
-                .child(
-                    text(move || tx_status.get())
-                        .text_xs()
-                        .text_color(rgb(0x9a9aa5)),
-                )
-                .child(
-                    text(move || tx_error.get())
-                        .text_xs()
-                        .text_color(rgb(0xf87171)),
-                )
-        };
-
-        #[cfg(not(target_os = "linux"))]
-        let sender_card = view()
-            .w_full()
-            .gap_1()
-            .px_4()
-            .py_4()
-            .rounded(px(12.0))
-            .bg(rgb(0x1f1f26))
-            .child(
-                text("发送端 · 仅 Linux")
-                    .text_sm()
-                    .text_color(rgb(0xffffff)),
-            )
-            .child(
-                text("发送端 daemon（krdp-audio-relayd）需要 PipeWire/PulseAudio，仅支持 Linux；本端作为接收端使用。")
-                    .text_xs()
-                    .text_color(rgb(0x9a9aa5)),
-            );
-
         view()
             .flex_1()
             .w_full()
@@ -481,7 +277,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .w_full()
                             .gap_1()
-                            .child(text("KRdp Audio Relay").text_xl().text_color(rgb(0xffffff)))
+                            .child(text("KRdp Audio Relay · 接收端").text_xl().text_color(rgb(0xffffff)))
                             .child(
                                 text("局域网低延迟远程音频 · Opus 10 ms / 48 kHz · 仅用于可信 LAN / VPN（未加密）")
                                     .text_xs()
@@ -489,9 +285,8 @@ pub fn App() -> impl IntoElement {
                             ),
                     )
                     .child(receiver_card)
-                    .child(sender_card)
                     .child(
-                        text("提示：在系统混音器里把要转发的声音路由到虚拟输出设备「KRdp Audio Relay (Remote)」。关闭窗口会隐藏到托盘；退出请使用托盘菜单。")
+                        text("提示：发送端配置由独立进程 KRdp Audio Relay Sender 负责。关闭窗口会隐藏到托盘；退出请使用托盘菜单。")
                             .text_xs()
                             .text_color(rgb(0x7a7a88)),
                     ),
@@ -500,7 +295,7 @@ pub fn App() -> impl IntoElement {
 
     app_window()
         .id("main")
-        .title("KRdp Audio Relay".to_string())
+        .title("KRdp Audio Relay Receiver".to_string())
         .attributes(attrs)
         .open(shown)
         .on_close_press(move |_| shown.set(false))

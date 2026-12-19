@@ -13,12 +13,12 @@ use nsh_platform_windows as platform;
 fn main() -> impl std::process::Termination {
     env_logger::init();
     platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<krdp_audio_relay_ui::App>()),
+        platform::AppSource::Rust(platform::Root::of::<krdp_audio_relay_recv_gui::App>()),
         platform::AppOptions {
-            title: "KRdp Audio Relay".to_owned(),
+            title: "KRdp Audio Relay Receiver".to_owned(),
             #[cfg(any(target_os = "linux", target_os = "windows"))]
-            app_id: "org.aeroscis.krdpaudio".to_owned(),
-            size: (640, 780),
+            app_id: "org.aeroscis.krdpaudio.receiver".to_owned(),
+            size: (600, 520),
             ..Default::default()
         },
     )

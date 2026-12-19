@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=KRdp Audio Relay Receiver
+Comment=KRdp Audio Relay receiver (tray)
+Exec=sh -c 'exec "$HOME/.local/bin/krdp-audio-relay-recv-gui"'
+X-GNOME-Autostart-enabled=true
+NoDisplay=false

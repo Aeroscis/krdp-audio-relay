@@ -1590,7 +1590,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "krdp-audio-relay-ui"
+name = "krdp-audio-relay-recv-gui"
 version = "0.1.0"
 dependencies = [
  "env_logger",
