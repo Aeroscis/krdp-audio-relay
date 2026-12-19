@@ -43,8 +43,8 @@ fn tr(lang: &str, zh: &'static str, en: &'static str) -> &'static str {
 
 fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl IntoElement {
     view()
-        .w(px(18.0))
-        .h(px(18.0))
+        .w(px(20.0))
+        .h(px(20.0))
         .flex_shrink_0()
         .rounded_full()
         .bg(rgb(0x34343f))
@@ -88,17 +88,18 @@ fn labeled(
         .child(
             view()
                 .w_full()
-                .min_h(px(22.0))
+                .min_h(px(24.0))
+                .py_1()
                 .flex_shrink_0()
                 .flex_row()
                 .items_center()
                 .gap_1()
                 .child(
                     text(move || tr(lang.get().as_str(), zh, en))
-                        .text_xs()
+                        .text_sm()
                         .whitespace_nowrap()
                         .flex_shrink_0()
-                        .text_color(rgb(0x9a9aa5)),
+                        .text_color(rgb(0xb4b4c2)),
                 )
                 .child(help_tip(lang, help_zh, help_en)),
         )
@@ -117,7 +118,7 @@ fn text_input(value: Signal<String>, placeholder: &'static str) -> impl IntoElem
         .bg(rgb(0x141418))
         .text_color(rgb(0xe6e6ea))
         .placeholder_color(rgb(0x62626f))
-        .min_h(px(36.0))
+        .min_h(px(38.0))
         .flex_shrink_0()
         .px_3()
         .py_2()
@@ -134,7 +135,7 @@ fn btn<F: Fn() + 'static>(
     view()
         .flex_shrink_0()
         .justify_center()
-        .min_h(px(34.0))
+        .min_h(px(38.0))
         .px_4()
         .py_2()
         .rounded(px(6.0))
@@ -153,8 +154,9 @@ fn lang_button(label: &'static str, code: &'static str, lang: Signal<String>) ->
     view()
         .flex_shrink_0()
         .justify_center()
-        .min_w(px(if code == "en" { 64.0 } else { 52.0 }))
-        .px_3()
+        .min_w(px(if code == "en" { 72.0 } else { 56.0 }))
+        .min_h(px(30.0))
+        .px_4()
         .py_1()
         .rounded(px(4.0))
         .bg(move || {
@@ -177,7 +179,7 @@ fn lang_button(label: &'static str, code: &'static str, lang: Signal<String>) ->
         })
         .child(
             text(label)
-                .text_xs()
+                .text_sm()
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
@@ -273,7 +275,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(22.0))
+                    .min_h(px(24.0))
                     .flex_shrink_0()
                     .flex_row()
                     .items_center()
@@ -320,7 +322,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(64.0))
+                    .min_h(px(68.0))
                     .flex_shrink_0()
                     .flex_row()
                     .gap_3()
@@ -328,7 +330,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(64.0))
+                            .min_h(px(68.0))
                             .flex_shrink_0()
                             .child(labeled(
                                 lang,
@@ -343,7 +345,7 @@ pub fn App() -> impl IntoElement {
                         view()
                             .flex_1()
                             .min_w(px(0.0))
-                            .min_h(px(64.0))
+                            .min_h(px(68.0))
                             .flex_shrink_0()
                             .child(labeled(
                                 lang,
@@ -366,7 +368,7 @@ pub fn App() -> impl IntoElement {
             .child(
                 view()
                     .w_full()
-                    .min_h(px(36.0))
+                    .min_h(px(38.0))
                     .flex_shrink_0()
                     .flex_row()
                     .gap_3()
