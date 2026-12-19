@@ -1,7 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=KRdp Audio Relay Receiver
+Name[zh_CN]=KRdp Audio Relay 接收端
 Comment=KRdp Audio Relay receiver (tray)
+Comment[zh_CN]=KRdp Audio Relay 接收端（托盘）
 Exec=sh -c 'exec "$HOME/.local/bin/krdp-audio-relay-recv-gui"'
+Icon=org.aeroscis.krdpaudio.receiver
 X-GNOME-Autostart-enabled=true
 NoDisplay=false

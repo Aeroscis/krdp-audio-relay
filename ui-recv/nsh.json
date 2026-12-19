@@ -3,11 +3,12 @@
   "id": "org.aeroscis.krdpaudio.receiver",
   "version": "0.1.0",
   "build": 1,
+  "icon": "assets/icon.png",
   "rust": ".",
   "root": "App",
   "window": {
-    "title": "KRdp Audio Relay Receiver",
-    "defaultSize": { "width": 600, "height": 520 },
-    "minSize": { "width": 480, "height": 420 }
+    "title": "KRdp Audio Relay - 接收端",
+    "defaultSize": { "width": 640, "height": 500 },
+    "minSize": { "width": 520, "height": 420 }
   }
 }

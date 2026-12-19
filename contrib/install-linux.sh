@@ -9,8 +9,11 @@ CFG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 PW_DIR="${CFG_HOME}/pipewire/pipewire.conf.d"
 UNIT_DIR="${CFG_HOME}/systemd/user"
 AUTOSTART_DIR="${CFG_HOME}/autostart"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+APP_DIR="${DATA_HOME}/applications"
+ICON_DIR="${DATA_HOME}/icons/hicolor/256x256/apps"
 
-mkdir -p "${BIN_DIR}" "${PW_DIR}" "${UNIT_DIR}" "${AUTOSTART_DIR}"
+mkdir -p "${BIN_DIR}" "${PW_DIR}" "${UNIT_DIR}" "${AUTOSTART_DIR}" "${APP_DIR}" "${ICON_DIR}"
 
 echo "[install] building core + CLI (release)..."
 (cd "${REPO}" && cargo build --release --workspace)
@@ -34,6 +37,10 @@ install -m 755 "${REPO}/target/release/krdp-audio-relay-recv" "${BIN_DIR}/krdp-a
 install -m 644 "${REPO}/contrib/pipewire/50-krdp-audio-relay.conf" "${PW_DIR}/50-krdp-audio-relay.conf"
 install -m 644 "${REPO}/contrib/systemd/krdp-audio-relayd.service" "${UNIT_DIR}/krdp-audio-relayd.service"
 install -m 644 "${REPO}/contrib/autostart/krdp-audio-relay-recv-gui.desktop" "${AUTOSTART_DIR}/krdp-audio-relay-recv-gui.desktop"
+install -m 644 "${REPO}/contrib/applications/org.aeroscis.krdpaudio.sender.desktop" "${APP_DIR}/org.aeroscis.krdpaudio.sender.desktop"
+install -m 644 "${REPO}/contrib/applications/org.aeroscis.krdpaudio.receiver.desktop" "${APP_DIR}/org.aeroscis.krdpaudio.receiver.desktop"
+install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.sender.png" "${ICON_DIR}/org.aeroscis.krdpaudio.sender.png"
+install -m 644 "${REPO}/contrib/icons/org.aeroscis.krdpaudio.receiver.png" "${ICON_DIR}/org.aeroscis.krdpaudio.receiver.png"
 
 # Make the sink usable in the current PipeWire session immediately; the
 # drop-in above makes it persistent after the next PipeWire restart / login.
@@ -49,6 +56,7 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl --user enable --now krdp-audio-relayd.service
 fi
 
+(command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1) || true
 echo "[install] done."
 echo "  binaries : ${BIN_DIR}/krdp-audio-relayd, krdp-audio-relay-recv, krdp-audio-relay-recv-gui, krdp-audio-relay-send-gui"
 echo "  sink     : $(pactl list short sinks 2>/dev/null | awk '$2=="krdp_audio_relay"{print $2" (id "$1")"}' || true)"

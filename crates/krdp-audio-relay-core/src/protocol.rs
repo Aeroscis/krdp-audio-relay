@@ -36,6 +36,8 @@ pub const MAX_PAYLOAD: usize = 16 * 1024;
 pub const KIND_HELLO: u8 = 1;
 pub const KIND_AUDIO: u8 = 2;
 pub const KIND_BYE: u8 = 3;
+/// Receiver → sender: playback latency feedback (12-byte payload, see [`PeerStats`]).
+pub const KIND_STATS: u8 = 4;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
@@ -170,6 +172,39 @@ impl Hello {
     }
 }
 
+/// Receiver playback latency, sent back to the sender so its GUI can show the
+/// same latency figure. Payload: three little-endian u32 values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PeerStats {
+    /// Total estimated playback latency in ms (`queue_ms + device_ms`).
+    pub total_ms: u32,
+    /// Playout buffer latency in ms.
+    pub queue_ms: u32,
+    /// Output device latency in ms.
+    pub device_ms: u32,
+}
+
+impl PeerStats {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut v = Vec::with_capacity(12);
+        v.extend_from_slice(&self.total_ms.to_le_bytes());
+        v.extend_from_slice(&self.queue_ms.to_le_bytes());
+        v.extend_from_slice(&self.device_ms.to_le_bytes());
+        v
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() < 12 {
+            return None;
+        }
+        Some(Self {
+            total_ms: u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]),
+            queue_ms: u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]),
+            device_ms: u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]),
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,5 +230,15 @@ mod tests {
     fn hello_roundtrip() {
         let h = Hello::new(128_000);
         assert_eq!(Hello::from_bytes(&h.to_bytes()), Some(h));
+    }
+
+    #[test]
+    fn peer_stats_roundtrip() {
+        let s = PeerStats {
+            total_ms: 35,
+            queue_ms: 10,
+            device_ms: 25,
+        };
+        assert_eq!(PeerStats::from_bytes(&s.to_bytes()), Some(s));
     }
 }

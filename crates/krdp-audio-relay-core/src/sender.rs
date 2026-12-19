@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DaemonStatus {
     pub listening: bool,
     pub listen_addr: String,
@@ -18,6 +19,10 @@ pub struct DaemonStatus {
     pub clients_total: u64,
     pub frames_sent: u64,
     pub bytes_sent: u64,
+    /// Latest playback latency reported by the connected receiver (ms).
+    pub peer_total_ms: Option<u32>,
+    pub peer_queue_ms: Option<u32>,
+    pub peer_device_ms: Option<u32>,
     pub last_error: Option<String>,
     pub config: SenderConfig,
 }
@@ -31,6 +36,9 @@ impl Default for DaemonStatus {
             clients_total: 0,
             frames_sent: 0,
             bytes_sent: 0,
+            peer_total_ms: None,
+            peer_queue_ms: None,
+            peer_device_ms: None,
             last_error: None,
             config: SenderConfig::default(),
         }
@@ -88,9 +96,6 @@ impl Shared {
 #[cfg(target_os = "linux")]
 pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
     use crate::config::load_json_or_default;
-    use crate::protocol::{
-        Frame, Hello, FRAME_PCM_BYTES, FRAME_SAMPLES, KIND_AUDIO, KIND_HELLO,
-    };
     use crate::{codec::AudioEncoder, pulse};
     use anyhow::{Context, Result};
     use std::io::{BufRead, BufReader, Write};
@@ -202,6 +207,13 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
         config: &SenderConfig,
         shared: &Arc<Shared>,
     ) -> Result<()> {
+        use crate::protocol::{
+            try_parse_frame, Frame, Hello, PeerStats, FRAME_PCM_BYTES, FRAME_SAMPLES, HEADER_LEN,
+            KIND_AUDIO, KIND_HELLO, KIND_STATS,
+        };
+        use std::io::Read;
+        use std::sync::atomic::AtomicBool;
+
         stream.set_nodelay(true).ok();
         let mut encoder = AudioEncoder::new(config.codec, config.bitrate)?;
         let capture = pulse::Capture::open(&config.source).with_context(|| {
@@ -225,31 +237,92 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
             return Ok(());
         }
 
+        // Playback-latency feedback from the receiver arrives on the same TCP
+        // connection; read it on a cloned handle so the writer never blocks.
+        let stats_stream = stream.try_clone().context("克隆接收端连接失败")?;
+        let reader_stop = Arc::new(AtomicBool::new(false));
+        let reader_stop_reader = reader_stop.clone();
+        let shared_reader = shared.clone();
+        let reader = thread::spawn(move || {
+            let mut stats_stream = stats_stream;
+            let _ = stats_stream.set_read_timeout(Some(Duration::from_millis(200)));
+            let mut buf: Vec<u8> = Vec::new();
+            let mut tmp = [0u8; 256];
+            while !reader_stop_reader.load(Ordering::Relaxed) {
+                match stats_stream.read(&mut tmp) {
+                    Ok(0) => break,
+                    Ok(n) => {
+                        buf.extend_from_slice(&tmp[..n]);
+                        loop {
+                            match try_parse_frame(&mut buf) {
+                                Ok(Some(frame)) => {
+                                    if frame.kind == KIND_STATS {
+                                        if let Some(stats) = PeerStats::from_bytes(&frame.payload) {
+                                            let mut inner = shared_reader.inner.lock().unwrap();
+                                            inner.status.peer_total_ms = Some(stats.total_ms);
+                                            inner.status.peer_queue_ms = Some(stats.queue_ms);
+                                            inner.status.peer_device_ms = Some(stats.device_ms);
+                                        }
+                                    }
+                                }
+                                Ok(None) => break,
+                                Err(_) => return,
+                            }
+                        }
+                    }
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock
+                                | std::io::ErrorKind::TimedOut
+                                | std::io::ErrorKind::Interrupted
+                        ) =>
+                    {
+                        continue
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+
         let mut seq: u32 = 0;
         let mut timestamp: u64 = 0;
         let mut buf = [0u8; FRAME_PCM_BYTES];
+        let mut outcome: Result<()> = Ok(());
         loop {
             if shared.stop.load(Ordering::Relaxed) {
                 break;
             }
-            capture
+            if let Err(e) = capture
                 .read_frame(&mut buf)
-                .with_context(|| format!("采集源 '{}' 读取失败", config.source))?;
-            let payload = encoder.encode(&buf).context("编码音频帧失败")?;
+                .with_context(|| format!("采集源 '{}' 读取失败", config.source))
+            {
+                outcome = Err(e);
+                break;
+            }
+            let payload = match encoder.encode(&buf).context("编码音频帧失败") {
+                Ok(payload) => payload,
+                Err(e) => {
+                    outcome = Err(e);
+                    break;
+                }
+            };
             let frame = Frame::new(KIND_AUDIO, config.codec.id(), seq, timestamp, payload);
             if let Err(e) = frame.write_to(&mut stream) {
                 println!("[krdp-audio-relayd] 接收端 {peer} 写入失败（可能已断开）: {e}");
-                return Ok(());
+                break;
             }
             {
                 let mut inner = shared.inner.lock().unwrap();
                 inner.status.frames_sent += 1;
-                inner.status.bytes_sent += (crate::protocol::HEADER_LEN + frame.payload.len()) as u64;
+                inner.status.bytes_sent += (HEADER_LEN + frame.payload.len()) as u64;
             }
             seq = seq.wrapping_add(1);
             timestamp = timestamp.wrapping_add(FRAME_SAMPLES as u64);
         }
-        Ok(())
+        reader_stop.store(true, Ordering::Relaxed);
+        let _ = reader.join();
+        outcome
     }
 
     let mut listener: Option<TcpListener> = None;
@@ -315,6 +388,9 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                     inner.status.clients_total += 1;
                     inner.status.frames_sent = 0;
                     inner.status.bytes_sent = 0;
+                    inner.status.peer_total_ms = None;
+                    inner.status.peer_queue_ms = None;
+                    inner.status.peer_device_ms = None;
                     inner.status.last_error = None;
                 }
                 println!("[krdp-audio-relayd] 接收端已连接: {peer}");
@@ -325,6 +401,9 @@ pub fn run_daemon(opts: DaemonOptions) -> anyhow::Result<()> {
                     {
                         let mut inner = shared2.inner.lock().unwrap();
                         inner.status.client = None;
+                        inner.status.peer_total_ms = None;
+                        inner.status.peer_queue_ms = None;
+                        inner.status.peer_device_ms = None;
                         if let Err(e) = outcome {
                             let msg = format!("{e:#}");
                             eprintln!("[krdp-audio-relayd] 会话结束: {msg}");

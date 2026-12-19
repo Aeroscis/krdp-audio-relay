@@ -13,6 +13,8 @@ Linux 端把某个音频输出设备（推荐常驻虚拟 sink）的声音以 Op
 对端（Windows / Linux）用很小的原生进程播放，并带 NSH 原生托盘/设置界面。
 发送端拆成 **三个独立进程**：无头发送 daemon、发送端配置 GUI、接收端 GUI；发送配置 GUI
 与接收 GUI 不合并（Linux 本地回环就是同时启动这三个进程）。
+两个 GUI 各有配色的原生图标（发送端蓝色、接收端青绿色），界面为**中 / 英文可切换**（窗口右上角，
+选择保存到 `~/.config/krdp-audio-relay/ui.json`，窗口标题随之切换）。
 
 ```
 应用 ──► PipeWire sink "krdp_audio_relay" (KRdp Audio Relay (Remote))
@@ -50,6 +52,8 @@ ui-send/                            NSH 发送端配置 GUI（Linux）：只通�
 contrib/pipewire/50-krdp-audio-relay.conf PipeWire 虚拟 sink 配置
 contrib/systemd/krdp-audio-relayd.service systemd 用户服务
 contrib/autostart/krdp-audio-relay-recv-gui.desktop Linux 桌面自启动（接收端托盘）
+contrib/applications/              两个 GUI 的 .desktop 入口（图标/窗口匹配用）
+contrib/icons/                     发送端/接收端 PNG + SVG 图标
 contrib/install-linux.sh            Linux 用户级一键安装脚本
 audio_http.py                       旧的浏览器 HTTP 音频流方案（legacy，仅作备用）
 ```
@@ -59,12 +63,13 @@ audio_http.py                       旧的浏览器 HTTP 音频流方案（legac
 | 项目 | 选择 |
 |---|---|
 | 语言 | **Rust**（核心 + NSH UI，全栈一种语言；NSH 是 Rust 原生 UI 框架） |
-| 界面 | **NSH 0.9.0 原生界面，两个独立 app**：`krdp-audio-relay-recv-gui`（接收端 + 托盘，Windows/Linux）与 `krdp-audio-relay-send-gui`（发送端配置，仅 Linux） |
+| 界面 | **NSH 0.9.0 原生界面，两个独立 app**：`krdp-audio-relay-recv-gui`（接收端 + 托盘，Windows/Linux）与 `krdp-audio-relay-send-gui`（发送端配置，仅 Linux）；中/英文切换，发送端蓝色图标 / 接收端青绿色图标 |
 | 进程模型 | **三个独立进程**：发送 daemon `krdp-audio-relayd` + 发送配置 GUI `krdp-audio-relay-send-gui` + 接收 GUI `krdp-audio-relay-recv-gui`；无头接收 CLI `krdp-audio-relay-recv` 另算。发送配置 GUI 与接收 GUI 不合并 |
 | 传输 | **TCP**，发送端监听、接收端连接（不被 Windows 入站防火墙拦、便于以后套 SSH 隧道/TLS） |
 | 编码 | 默认 **Opus** 10 ms、48 kHz 立体声、CBR 128 kbps；`--codec pcm` 可切 PCM s16le（调试/纯 LAN） |
 | 缓冲 | 接收端预填充 `buffer_ms`（默认 40 ms），超过 `预填充 + 4 帧` 丢最旧帧；欠载补静音 |
-| 发送端结构 | 无头 `krdp-audio-relayd`（systemd 用户服务）+ 独立 `krdp-audio-relay-send-gui` 前端，本地 Unix socket JSON 通信 |
+| 发送端结构 | 无头 `krdp-audio-relayd`（systemd 用户服务）+ 独立 `krdp-audio-relay-send-gui` 前端，本地 Unix socket JSON 通信；GUI 可启停 daemon 服务 |
+| 延迟显示 | 接收端每 1 s 通过 `KIND_STATS` 帧回传“播放缓冲 + 输出设备”延迟；发送端 GUI 显示“延迟（接收端）”，接收端 GUI 显示本地延迟；两端都不再显示帧数/字节数 |
 | 虚拟 sink | 通过 PipeWire 配置常驻，不设默认；daemon 默认采集 `krdp_audio_relay.monitor`，可在发送端配置 GUI 改源 |
 | 公网 | v1 不支持；需要时走 WireGuard / Tailscale / SSH 隧道，协议头预留升级空间 |
 
@@ -75,7 +80,7 @@ TCP 帧头 22 字节：
 ```
 0   4   magic = "KRDA"
 4   2   version = 1
-6   1   kind: 1=HELLO, 2=AUDIO, 3=BYE
+6   1   kind: 1=HELLO, 2=AUDIO, 3=BYE, 4=STATS
 7   1   codec: 1=Opus, 2=PCM s16le
 8   4   seq (u32)
 12  8   timestamp (u64，48 kHz 采样计数，帧首样本)
@@ -85,6 +90,7 @@ TCP 帧头 22 字节：
 
 * `HELLO` payload（10 B）：`channels u8, frame_ms u8, sample_rate u32, bitrate u32`
 * `AUDIO` payload：Opus 时为一帧 10 ms 数据包；PCM 时为 1920 B（480 帧 × 2 声道 × s16le）
+* `STATS` payload（12 B，接收端→发送端）：`total_ms u32, queue_ms u32, device_ms u32`（小端），每秒一帧，用于发送端 GUI 显示对端延迟
 * 帧大小固定 10 ms = 480 样本/声道，seq/timestamp 每帧递增
 
 ## Linux 使用
@@ -109,7 +115,8 @@ libopus）、`gtk4`（NSH Linux 后端）。当前 Arch 机器上这些都已具
 脚本会：构建并安装 `krdp-audio-relayd`、`krdp-audio-relay-recv`、`krdp-audio-relay-recv-gui`、
 `krdp-audio-relay-send-gui` 到 `~/.local/bin`；
 把 `50-krdp-audio-relay.conf` 装到 `~/.config/pipewire/pipewire.conf.d/`；安装并启用用户服务
-`krdp-audio-relayd.service`；安装桌面自启动项 `krdp-audio-relay-recv-gui.desktop`；如果当前 PipeWire 还没有
+`krdp-audio-relayd.service`；安装桌面自启动项 `krdp-audio-relay-recv-gui.desktop`、两个 `.desktop` 入口和图标；
+如果当前 PipeWire 还没有
 `krdp_audio_relay` sink，则用 `pactl load-module module-null-sink` 立即加载（下次登录由 PipeWire 配置持久生效）。
 
 ### 手动运行（不安装）
@@ -149,18 +156,30 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 **接收端 GUI（`krdp-audio-relay-recv-gui`，Windows / Linux）**
 * 托盘图标（Plasma StatusNotifierItem）：左键显示主窗口；菜单含“显示主窗口 / 退出”。
 * 关闭窗口只是隐藏到托盘，不会退出（托盘菜单“退出”才结束进程）。
-* 填发送端地址/端口/输出设备（留空=默认输出），点“连接”。成功启动后配置保存到
-  `~/.config/krdp-audio-relay/receiver.json`。状态每 300 ms 刷新帧数、队列 ms、设备延迟、丢帧/欠载/错误。
+* 填发送端地址 / 端口 / 预缓冲（10–500 ms，默认 40，带 `?` 说明），点“连接”。成功启动后配置保存到
+  `~/.config/krdp-audio-relay/receiver.json`。
+* **不提供输出设备填写**：声音固定播放到系统默认输出设备（`--output` 只保留在无头 CLI 里供测试/高级用途）。
+* 只显示连接状态与延迟（播放缓冲 + 输出设备延迟，每 1 s 刷新）；不显示帧数、字节数、队列等内部计数。
+* 右上角可切换 中文 / English；窗口标题、界面文字、托盘菜单与窗口图标随语言设置。
 * 不包含任何发送端配置 / daemon 控制功能。
 
 **发送端配置 GUI（`krdp-audio-relay-send-gui`，仅 Linux）**
-* 独立前台进程（关闭窗口即退出，不常驻托盘，也不负责 daemon 的启停）。
-* 通过 Unix socket 轮询 `krdp-audio-relayd` 状态；可改采集源、端口、切换 Opus/PCM 并“保存并应用”
-  （daemon 会重写配置并重新绑定监听，新连接生效；已有连接继续用旧配置到断开）。
-* `bind` / `bitrate` 不在 GUI 里，需编辑 `~/.config/krdp-audio-relay/sender.json` 或用
-  `krdp-audio-relayd --bind/--bitrate` 命令行参数。
+* 独立前台进程（关闭窗口即退出，不常驻托盘）。右上角可切换 中文 / English，窗口标题随之切换。
+* 所有可改设置都显示在表单里：采集源、监听地址、监听端口、编码（Combobox：Opus / PCM s16le）、Opus 码率；
+  每项旁边有 `?` 悬停 tooltip 说明。
+* **启动 / 停止发送端按钮**：daemon 未运行时显示“启动发送端”，点击先保存当前表单再拉起
+  `krdp-audio-relayd.service`（systemd 用户服务）；未安装服务文件的开发环境下回退为 `systemd-run --user
+  --unit=krdp-audio-relayd` 临时单元。运行中显示“停止发送端”。daemon 未运行时表单从
+  `sender.json`/默认值加载，“保存并应用”直接写文件，启动后生效。
+* `保存并应用` 在所有设置项下方最右侧，保存整份配置：daemon 运行中优先走 Unix socket `set_config`
+  （重写 `sender.json`、端口/bind 立即重绑、采集源/编码对新连接生效）；daemon 未运行则直接写文件。
+* 状态区只显示：监听地址 / 接收端连接 / 延迟（接收端上报，来自接收端的 `STATS`）——不显示发送帧数/字节数。
 * 与接收端 GUI 完全解耦：两者都在时是三个独立进程（daemon + send-gui + recv-gui），
   Linux 本地回环测试应同时启动这三个（或无头 CLI 替换 recv-gui）。
+
+**图标**：发送端为蓝色圆角方块 + 白色扬声器/声波 + 出向箭头；接收端为青绿色圆角方块 + 白色耳机 + 入向箭头。
+图标同时用于窗口标题栏（借助 `.desktop` + hicolor 图标主题）、Linux 启动项、NSH 打包图标；Windows 普通
+`cargo build` 通过 `ui-recv/build.rs` + `winresource` 嵌入 `assets/icon.ico`。
 
 ## Windows 使用
 
@@ -195,7 +214,8 @@ Windows 端只运行接收端 GUI；发送 daemon 和发送端配置 GUI 都只�
 
 Windows 端的已知未验证点：本机没有 Windows 工具链，无法编译/运行验证；`cpal` 输出按 48 kHz 立体声
 f32 打开默认输出设备（如设备/驱动不支持该格式，`last_error` 会显示错误）；托盘图标、关闭隐藏、配置保存
-（`%APPDATA%\krdp-audio-relay\receiver.json`）需在 Windows 上确认。Linux 上的 NSH 窗口/托盘已实测工作。
+（`%APPDATA%\krdp-audio-relay\receiver.json`）、界面语言切换与 `winresource` 图标嵌入需在 Windows 上确认。
+Linux 上的 NSH 窗口/托盘/图标/语言切换已实测工作。
 
 ## 本机回环测试结果（2026-12-19，Linux）
 
@@ -213,7 +233,12 @@ module-null-sink` 建了 `krdp_audio_relay` / `krdp_audio_relay_out` 两个测�
 * NSH GUI（已拆分为两个独立 app）：`ui-recv` 与 `ui-send` 在 Linux 下都通过 `cargo build`；用 transient
   systemd 用户单元实测三个进程（`krdp-audio-relayd` + `krdp-audio-relay-send-gui` + `krdp-audio-relay-recv-gui`）
   可同时运行，接收端 GUI 的 GTK 窗口与进程稳定，托盘通过 StatusNotifierItem 注册到 Plasma
-  （`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`），日志无警告。GUI 按钮点击 / Windows 端行为未自动化验证。
+  （`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`），日志无警告。
+* GUI 迭代（2026-12-19 晚，截图核对）：发送端窗口标题栏显示蓝色图标、接收端显示青绿色图标；中/英文切换
+  会更新窗口标题与界面文字（`ui.json` 持久化）；发送端“停止发送端”/“保存并应用”位置正确，长状态不再折行重叠；
+  接收端去掉输出设备输入，显示预缓冲字段与延迟。延迟回传实测：CLI 接收端报告 `est_playout_latency≈22 ms`
+  时，daemon 的 `status` 中 `peer_total_ms=18, peer_queue_ms=0, peer_device_ms=18`。
+  GUI 按钮点击（启动/停止、连接）、tooltip 悬停与 Windows 端行为未自动化验证。
 
 ## 安全边界
 
@@ -225,7 +250,8 @@ module-null-sink` 建了 `krdp_audio_relay` / `krdp_audio_relay_out` 两个测�
 
 * 公网直连（TLS、认证、NAT 穿透）未做。
 * Windows 端首次构建/托盘/播放需人工验证（见上）。
-* 接收端目前只选一个输出设备（Linux 填 Pulse sink 名；Windows 填 cpal 设备显示名，留空为默认）。
+* 接收端 GUI 固定播放到系统默认输出设备；多输出设备选择只在无头 CLI 的 `--output` 中保留。
+* 发送端 GUI 的启动/停止按钮依赖 systemd 用户会话；无 systemd 的环境只能手动启动 `krdp-audio-relayd`。
 * 发送端在这台机器上如遇 KDE 显示“没有音频设备”，那是 SDDM greeter 占据 seat、`/dev/snd` ACL 只给
   `sddm` 导致（把用户加入 `audio` 组并重新登录可恢复硬件声卡访问）；与本工具的虚拟 sink 捕获无关。
 * `audio_http.py` 是早期浏览器版本（延迟大、需浏览器），保留仅作应急。

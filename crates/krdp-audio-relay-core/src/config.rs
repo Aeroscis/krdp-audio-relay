@@ -150,6 +150,33 @@ impl ReceiverConfig {
     }
 }
 
+/// Minimal shared UI preferences (currently only the UI language).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct UiConfig {
+    /// `"zh"` (default) or `"en"`.
+    pub language: String,
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self {
+            language: "zh".to_string(),
+        }
+    }
+}
+
+impl UiConfig {
+    /// `"en"` for English, `"zh"` for everything else.
+    pub fn language(&self) -> &'static str {
+        if self.language.eq_ignore_ascii_case("en") {
+            "en"
+        } else {
+            "zh"
+        }
+    }
+}
+
 /// `$KRDP_AUDIO_RELAY_CONFIG_DIR`, else `$XDG_CONFIG_HOME/krdp-audio-relay`, else `~/.config/krdp-audio-relay`.
 pub fn config_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("KRDP_AUDIO_RELAY_CONFIG_DIR") {
@@ -191,6 +218,10 @@ pub fn sender_config_path() -> PathBuf {
 
 pub fn receiver_config_path() -> PathBuf {
     config_dir().join("receiver.json")
+}
+
+pub fn ui_config_path() -> PathBuf {
+    config_dir().join("ui.json")
 }
 
 /// Runtime directory for the daemon's control socket.

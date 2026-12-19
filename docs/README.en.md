@@ -15,6 +15,9 @@ plays it with a small native process and ships an NSH native tray/settings UI.
 The sender side is split into **three independent processes**: a headless sender daemon, a sender
 config GUI and a receiver GUI; the sender config GUI and receiver GUI are not merged (a local Linux
 loopback test starts all three processes).
+Both GUIs have colored native icons (blue for the sender, teal for the receiver) and a
+**Chinese / English language switch** in the top-right corner (the choice is saved to
+`~/.config/krdp-audio-relay/ui.json`; the window title follows it).
 
 ```
 Apps ──► PipeWire sink "krdp_audio_relay" (KRdp Audio Relay (Remote))
@@ -56,6 +59,8 @@ ui-send/                            NSH sender config GUI (Linux): talks to the 
 contrib/pipewire/50-krdp-audio-relay.conf PipeWire virtual sink config
 contrib/systemd/krdp-audio-relayd.service systemd user service
 contrib/autostart/krdp-audio-relay-recv-gui.desktop Linux desktop autostart (receiver tray)
+contrib/applications/               .desktop entries for both GUIs (icons / window matching)
+contrib/icons/                      sender/receiver PNG + SVG icons
 contrib/install-linux.sh            one-shot per-user Linux install script
 audio_http.py                       legacy browser HTTP audio stream (fallback only)
 ```
@@ -65,12 +70,13 @@ audio_http.py                       legacy browser HTTP audio stream (fallback o
 | Item | Choice |
 |---|---|
 | Language | **Rust** (core + NSH UI, one language end to end; NSH is a Rust native UI framework) |
-| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only) |
+| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only); Chinese/English switch, blue sender icon / teal receiver icon |
 | Process model | **Three independent processes**: sender daemon `krdp-audio-relayd` + sender config GUI `krdp-audio-relay-send-gui` + receiver GUI `krdp-audio-relay-recv-gui`; the headless receiver CLI `krdp-audio-relay-recv` is separate. The sender config GUI and receiver GUI are not merged |
 | Transport | **TCP**; the sender listens and the receiver connects (avoids inbound Windows firewall prompts and makes an SSH tunnel / TLS wrapper easy later) |
 | Codec | **Opus** by default: 10 ms, 48 kHz stereo, CBR 128 kbps; `--codec pcm` switches to PCM s16le (debug / plain LAN) |
 | Buffering | Receiver prefill `buffer_ms` (default 40 ms); more than `prefill + 4 frames` drops the oldest frame; underruns are filled with silence |
-| Sender structure | Headless `krdp-audio-relayd` (systemd user service) + separate `krdp-audio-relay-send-gui` frontend over a local Unix socket with JSON |
+| Sender structure | Headless `krdp-audio-relayd` (systemd user service) + separate `krdp-audio-relay-send-gui` frontend over a local Unix socket with JSON; the GUI can start/stop the daemon service |
+| Latency display | The receiver reports its playout+device latency every 1 s via a `KIND_STATS` frame; the sender GUI shows "Latency (receiver)", the receiver GUI shows its local latency; neither GUI shows frame/byte counters |
 | Virtual sink | Persistent via PipeWire config, not the default; the daemon captures `krdp_audio_relay.monitor` by default; the source can be changed in the sender config GUI |
 | Public internet | Not supported in v1; use WireGuard / Tailscale / SSH tunnel if needed; the protocol header has room for upgrades |
 
@@ -81,7 +87,7 @@ TCP frame header, 22 bytes:
 ```
 0   4   magic = "KRDA"
 4   2   version = 1
-6   1   kind: 1=HELLO, 2=AUDIO, 3=BYE
+6   1   kind: 1=HELLO, 2=AUDIO, 3=BYE, 4=STATS
 7   1   codec: 1=Opus, 2=PCM s16le
 8   4   seq (u32)
 12  8   timestamp (u64, 48 kHz sample counter, first sample of the frame)
@@ -91,6 +97,7 @@ TCP frame header, 22 bytes:
 
 * `HELLO` payload (10 B): `channels u8, frame_ms u8, sample_rate u32, bitrate u32`
 * `AUDIO` payload: one 10 ms packet for Opus; 1920 B for PCM (480 frames × 2 channels × s16le)
+* `STATS` payload (12 B, receiver → sender): `total_ms u32, queue_ms u32, device_ms u32` (little-endian), one frame per second, used by the sender GUI to show the peer latency
 * Frame size is fixed at 10 ms = 480 samples/channel; `seq`/`timestamp` advance every frame
 
 ## Linux usage
@@ -117,7 +124,7 @@ The script builds and installs `krdp-audio-relayd`, `krdp-audio-relay-recv`,
 `krdp-audio-relay-recv-gui` and `krdp-audio-relay-send-gui` into
 `~/.local/bin`; installs `50-krdp-audio-relay.conf` into `~/.config/pipewire/pipewire.conf.d/`; installs and
 enables the user service `krdp-audio-relayd.service`; installs the desktop autostart entry
-`krdp-audio-relay-recv-gui.desktop`; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
+`krdp-audio-relay-recv-gui.desktop`, both `.desktop` application entries and the icons; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
 immediately with `pactl load-module module-null-sink` (the PipeWire config makes it persistent from
 the next login on).
 
@@ -162,22 +169,38 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
 * Tray icon (Plasma StatusNotifierItem): left click shows the main window; the menu has
   "显示主窗口 / 退出" (Show main window / Quit).
 * Closing the window only hides it to the tray; use the tray menu "退出" (Quit) to exit the process.
-* Enter the sender host/port/output device (empty = default output) and click
+* Enter the sender address / port / pre-buffer (10–500 ms, default 40, with a `?` tooltip) and click
   "连接" (Connect). On a successful start the config is saved to `~/.config/krdp-audio-relay/receiver.json`.
-  The status refreshes every 300 ms with frame counts, queue ms, device latency, dropped frames /
-  underruns / errors.
+* **No output-device field**: audio always plays to the system default output device (`--output` remains
+  only on the headless CLI for tests/advanced use).
+* Shows only the connection state and latency (playout buffer + output device, refreshed every second);
+  no frame counts, byte counts, queue or other internal counters.
+* The top-right 中文 / English switch updates the window title, UI text and tray menu.
 * Contains no sender-side configuration or daemon control.
 
 **Sender config GUI (`krdp-audio-relay-send-gui`, Linux only)**
-* Separate foreground process (closing the window exits it; it neither lives in the tray nor starts/stops the daemon).
-* Polls `krdp-audio-relayd` over the Unix socket; lets you change the capture source, port, toggle Opus/PCM
-  and "保存并应用" (Save & apply). The daemon rewrites the config and rebinds the listener (applies to new
-  connections; an existing connection keeps the old config until it disconnects).
-* `bind` / `bitrate` are not in the GUI; edit `~/.config/krdp-audio-relay/sender.json` or pass
-  `krdp-audio-relayd --bind/--bitrate`.
+* Separate foreground process (closing the window exits it; it does not live in the tray). The top-right
+  Chinese / English switch updates the window title and UI text.
+* All editable settings are shown: capture source, listen address, listen port, codec (Combobox:
+  Opus / PCM s16le) and Opus bitrate; each label has a `?` hover tooltip.
+* **Start / stop sender button**: shows "启动发送端 / Start sender" while the daemon is not running;
+  clicking it saves the current form and starts `krdp-audio-relayd.service` (systemd user service), or in
+  a development setup without the service file falls back to a transient `systemd-run --user
+  --unit=krdp-audio-relayd` unit. While running it shows "停止发送端 / Stop sender". When the daemon is
+  not running the form is loaded from `sender.json` / defaults and Save & apply writes the file.
+* "保存并应用 / Save & apply" sits at the bottom-right **below all settings** and saves the whole
+  configuration: with the daemon running it uses Unix-socket `set_config` (rewrites `sender.json`, rebinds
+  port/bind immediately, applies source/codec to new connections); with the daemon stopped it writes the file.
+* Status rows show only listen address / receiver connection / latency (reported by the receiver via
+  `STATS`) — no frame/byte counters.
 * Fully decoupled from the receiver GUI: with both running there are three independent processes
   (daemon + send-gui + recv-gui); a Linux local loopback test should start all three (or use the headless
   CLI in place of recv-gui).
+
+**Icons**: sender is a blue rounded square with a white speaker/sound waves and an outgoing arrow;
+receiver is a teal rounded square with white headphones and an incoming arrow. The icons are used for
+the window title bar (via `.desktop` + the hicolor icon theme), Linux launchers and NSH packaging; plain
+Windows `cargo build` embeds `assets/icon.ico` via `ui-recv/build.rs` + `winresource`.
 
 ## Windows usage
 
@@ -216,8 +239,9 @@ receiver GUI runs on Windows; the sender daemon and sender config GUI are Linux-
 Known unverified points on Windows: there is no Windows toolchain on the development machine, so it
 could not be compiled or run here; `cpal` opens the default output device for 48 kHz stereo f32 (if a
 device/driver does not support that format, `last_error` shows the error); the tray icon,
-close-to-tray behavior and config persistence (`%APPDATA%\krdp-audio-relay\receiver.json`) need to be
-confirmed on Windows. The NSH window/tray has been tested working on Linux.
+close-to-tray behavior, config persistence (`%APPDATA%\krdp-audio-relay\receiver.json`), the language
+switch and the `winresource` icon embedding need to be confirmed on Windows. The NSH window/tray/icons/
+language switch have been tested working on Linux.
 
 ## Local loopback test results (2026-12-19, Linux)
 
@@ -241,8 +265,14 @@ TCP 127.0.0.1:47800 → `krdp-audio-relay-recv --output krdp_audio_relay_out` �
   systemd user units were used to run the three processes (`krdp-audio-relayd` +
   `krdp-audio-relay-send-gui` + `krdp-audio-relay-recv-gui`) at the same time; the receiver GUI's GTK window
   and process are stable and its tray registers with Plasma via StatusNotifierItem
-  (`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`), with no warnings in the log. GUI button
-  clicks and behavior on Windows have not been automated-tested.
+  (`org.kde.StatusNotifierItem-<pid>-1/StatusNotifierItem`), with no warnings in the log.
+* GUI iteration (2026-12-19 evening, screenshot-verified): the sender title bar shows the blue icon and the
+  receiver the teal icon; the Chinese/English switch updates the window title and UI text (persisted in
+  `ui.json`); the sender's "Stop sender" / "Save & apply" placement is correct and the long status no longer
+  overlaps/wraps badly; the receiver has no output-device input and shows the pre-buffer field and latency.
+  Latency feedback measured: while a CLI receiver reported `est_playout_latency≈22 ms`, the daemon `status`
+  showed `peer_total_ms=18, peer_queue_ms=0, peer_device_ms=18`. GUI button clicks (start/stop, connect),
+  tooltip hover and Windows behavior have not been automated-tested.
 
 ## Security boundary
 
@@ -256,8 +286,10 @@ TCP 127.0.0.1:47800 → `krdp-audio-relay-recv --output krdp_audio_relay_out` �
 
 * Direct public-internet use (TLS, authentication, NAT traversal) is not implemented.
 * First build / tray / playback on Windows still need manual verification (see above).
-* The receiver currently supports a single output device (Pulse sink name on Linux; cpal device
-  display name on Windows; empty = default).
+* The receiver GUI always plays to the system default output device; choosing another output is only
+  available through the headless CLI's `--output`.
+* The sender GUI's start/stop button relies on a systemd user session; without systemd start
+  `krdp-audio-relayd` manually.
 * If KDE shows "no audio device" on the sender machine, that's because the SDDM greeter holds the seat
   and the `/dev/snd` ACL only grants `sddm` (add your user to the `audio` group and log in again to
   restore hardware sound-card access); it is unrelated to this tool's virtual sink capture.

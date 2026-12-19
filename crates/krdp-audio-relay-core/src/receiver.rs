@@ -5,8 +5,8 @@
 use crate::codec::AudioDecoder;
 use crate::config::{Codec, ReceiverConfig};
 use crate::protocol::{
-    try_parse_frame, Hello, FRAME_I16_SAMPLES, FRAME_MS, KIND_AUDIO, KIND_BYE, KIND_HELLO,
-    SAMPLE_RATE, CHANNELS,
+    try_parse_frame, Frame, Hello, PeerStats, FRAME_I16_SAMPLES, FRAME_MS, KIND_AUDIO, KIND_BYE,
+    KIND_HELLO, KIND_STATS, SAMPLE_RATE, CHANNELS,
 };
 use crate::wav::WavWriter;
 use anyhow::{anyhow, bail, Context, Result};
@@ -17,7 +17,7 @@ use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct PlayoutStats {
@@ -384,8 +384,28 @@ fn connect_and_run(
         }
     };
 
+    // Periodically report local playback latency back to the sender daemon so
+    // the sender's GUI can show the same latency figure.
+    let mut stats_stream = stream.try_clone().ok();
+    let mut next_stats = Instant::now() + Duration::from_millis(100);
+
     // Phase 2: audio frames until disconnect / stop / BYE.
     'read: while !stop.load(Ordering::SeqCst) {
+        if Instant::now() >= next_stats {
+            if let Some(s) = stats_stream.as_mut() {
+                let snap = shared.snapshot();
+                let queue_ms = snap.queued_ms;
+                let device_ms = snap.device_latency_ms.max(0.0).round() as u32;
+                let stats = PeerStats {
+                    total_ms: queue_ms.saturating_add(device_ms),
+                    queue_ms,
+                    device_ms,
+                };
+                let frame = Frame::new(KIND_STATS, codec.id(), 0, 0, stats.to_bytes());
+                let _ = frame.write_to(s);
+            }
+            next_stats = Instant::now() + Duration::from_millis(1000);
+        }
         while let Some(frame) = try_parse_frame(&mut buf)? {
             match frame.kind {
                 KIND_AUDIO => {
