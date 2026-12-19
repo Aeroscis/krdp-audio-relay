@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["crates/krdp-audio-core", "crates/krdp-audio-cli"]
+exclude = ["ui"]
+
+[profile.release]
+lto = "thin"
+strip = true

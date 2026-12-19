@@ -1,0 +1,15 @@
+# Build output
+/target
+/ui/target
+/ui/.nsh
+/.nsh
+/.nsh-probe
+
+# Local cargo home used in sandboxed dev
+/.cargo-home
+
+# Local test artifacts
+/test-output
+
+# Harness / agent workspace state (never publish)
+/.dsh

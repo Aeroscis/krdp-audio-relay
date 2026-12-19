@@ -1,0 +1,13 @@
+[package]
+name = "krdp-audio-cli"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "CLI tools for KRdp Audio Relay: krdp-audiod (Linux sender daemon) and krdp-audio-recv (receiver)"
+repository = "https://github.com/aeroscis/krdp-audio-relay"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+krdp-audio-core = { path = "../krdp-audio-core" }
+serde_json = "1"
