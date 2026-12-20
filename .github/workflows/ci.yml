@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux tests, GUI builds and .deb
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            ui-recv -> target
+            ui-send -> target
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake pkg-config \
+            libpulse-dev libgtk-4-dev
+
+      - name: Run workspace tests
+        run: cargo test --workspace
+
+      - name: Build release workspace
+        run: cargo build --release --workspace
+
+      - name: Build receiver GUI (release)
+        run: cargo build --release --manifest-path ui-recv/Cargo.toml
+
+      - name: Build sender config GUI (release)
+        run: cargo build --release --manifest-path ui-send/Cargo.toml
+
+      - name: Build .deb package
+        run: ./contrib/build-deb.sh --skip-build
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: krdp-audio-relay-linux-deb
+          path: dist/*.deb
+
+  windows:
+    name: Windows release build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            ui-recv -> target
+
+      - name: Build with Windows script
+        shell: cmd
+        run: call contrib\build-windows.bat
+
+      - name: Upload receiver GUI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: krdp-audio-relay-windows
+          path: |
+            ui-recv/target/release/krdp-audio-relay-recv-gui.exe
+            target/release/krdp-audio-relay-recv.exe

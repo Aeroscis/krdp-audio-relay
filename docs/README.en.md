@@ -58,6 +58,7 @@ replace the receiver GUI.
 ## Layout
 
 ```
+.github/workflows/ci.yml         GitHub Actions CI (Linux tests/GUI builds/.deb + Windows build)
 Cargo.toml                          Rust workspace (core + CLI)
 crates/krdp-audio-relay-core/             protocol, Opus/PCM codecs, Pulse/CPAL backends, sender daemon, receiver engine, IPC
 crates/krdp-audio-relay-cli/              krdp-audio-relayd (sender daemon), krdp-audio-relay-recv (headless receiver)
@@ -70,6 +71,7 @@ contrib/applications/               .desktop entries for both GUIs (icons / wind
 contrib/icons/                      sender/receiver PNG + SVG icons
 contrib/install-linux.sh            one-shot per-user Linux install script
 contrib/build-deb.sh                Debian/Ubuntu .deb packaging script (templates in contrib/debian/, output in dist/)
+contrib/build-windows.bat           Windows receiver GUI release build script
 LICENSE-MIT / LICENSE-APACHE        license texts (MIT OR Apache-2.0)
 audio_http.py                       legacy browser HTTP audio stream (fallback only)
 ```
@@ -249,28 +251,41 @@ Windows `cargo build` embeds `assets/icon.ico` via `ui-recv/build.rs` + `winreso
 
 ## Windows usage
 
-The repository is currently developed and verified on Linux; the Windows code (`cpal` WASAPI output
-plus the NSH Win32 tray/window) is written but **still needs the first build and manual verification
-on a Windows machine**. Steps (either method):
+The Windows side (`cpal` WASAPI output plus the NSH Win32 tray/window) completed its first build and
+manual verification on 2026-12-20: build script / plain cargo build, connecting to a Linux sender and
+playback, tray and close-to-tray behavior, config persistence
+(`%APPDATA%\krdp-audio-relay\receiver.json`), language switch and `winresource` icon embedding were
+all verified. Steps (any method):
 
-**Method A: plain cargo (recommended, no NSH CLI required)**
+**Method A: build script (recommended)**
 
 1. Install Rust (MSVC toolchain; edition 2024 requires Rust ≥ 1.85) and Visual Studio Build Tools
    (C++ workload); the bundled build of `opusic-sys` also needs CMake (usually included with VS,
    otherwise `winget install Kitware.CMake`).
-2. Copy the whole repository to Windows (keep at least `ui-recv/` and `crates/` in their relative positions).
-3. From the repository root:
+2. Copy the whole repository to Windows and from the repository root run:
+
+   ```powershell
+   contrib\build-windows.bat
+   ```
+
+   The script locates the Windows SDK `rc.exe` (sets `RC_PATH`) and builds the release workspace and
+   the receiver GUI.
+
+**Method B: plain cargo (no NSH CLI required)**
+
+1. Prepare the MSVC toolchain, Build Tools and CMake as above.
+2. From the repository root:
 
    ```powershell
    cargo build --release --manifest-path ui-recv\Cargo.toml
    ```
 
-4. Run `ui-recv\target\release\krdp-audio-relay-recv-gui.exe`. When the window appears, enter the Linux machine's LAN
+3. Run `ui-recv\target\release\krdp-audio-relay-recv-gui.exe`. When the window appears, enter the Linux machine's LAN
    IP (e.g. `192.168.1.100`) and port `47800`, then click "连接" (Connect). If Windows shows a firewall
    prompt on first run, the receiver is making an **outbound** connection, so allowing or cancelling
    it both work. Closing the window hides it to the system tray; exit from the tray menu "退出".
 
-**Method B: NSH packaging**
+**Method C: NSH packaging**
 
 ```powershell
 nsh package ui-recv --target windows
@@ -281,12 +296,10 @@ Produces `.nsh\out\KRdp Audio Relay Receiver\KRdp Audio Relay Receiver.exe` plus
 `../crates/krdp-audio-relay-core` via a relative path, keep the repository layout when packaging. Only the
 receiver GUI runs on Windows; the sender daemon and sender config GUI are Linux-only.
 
-Known unverified points on Windows: there is no Windows toolchain on the development machine, so it
-could not be compiled or run here; `cpal` opens the default output device for 48 kHz stereo f32 (if a
-device/driver does not support that format, `last_error` shows the error); the tray icon,
-close-to-tray behavior, config persistence (`%APPDATA%\krdp-audio-relay\receiver.json`), the language
-switch and the `winresource` icon embedding need to be confirmed on Windows. The NSH window/tray/icons/
-language switch have been tested working on Linux.
+Note: `cpal` opens the system default output device for 48 kHz stereo f32 (if a device/driver does not
+support that format, `last_error` shows the error). Other Windows versions or unusual audio drivers
+have not been covered individually. The NSH window/tray/icons/language switch have also been tested
+working on Linux.
 
 ## Automated tests and performance (2026-12-20, Linux)
 
@@ -346,7 +359,8 @@ TCP 127.0.0.1:47800 → `krdp-audio-relay-recv --output krdp_audio_relay_out` �
 ## Known issues / roadmap
 
 * Direct public-internet use (TLS, authentication, NAT traversal) is not implemented.
-* First build / tray / playback on Windows still need manual verification (see above).
+* The Windows build and basic usage have been verified (see above); other Windows versions/audio
+  drivers have not been covered individually.
 * The receiver GUI always plays to the system default output device; choosing another output is only
   available through the headless CLI's `--output`.
 * The sender GUI's start/stop button relies on a systemd user session; without systemd start

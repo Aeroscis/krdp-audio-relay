@@ -49,6 +49,7 @@ Español、한국어 8 种；未手动选择过时启动按系统 locale 自动�
 ## 目录
 
 ```
+.github/workflows/ci.yml         GitHub Actions CI（Linux 测试/GUI 构建/.deb + Windows 构建）
 Cargo.toml                          Rust workspace（core + CLI）
 crates/krdp-audio-relay-core/             协议、Opus/PCM 编解码、Pulse/CPAL 后端、发送 daemon、接收引擎、IPC
 crates/krdp-audio-relay-cli/              krdp-audio-relayd（发送 daemon）、krdp-audio-relay-recv（无头接收端）
@@ -61,6 +62,7 @@ contrib/applications/              两个 GUI 的 .desktop 入口（图标/窗�
 contrib/icons/                     发送端/接收端 PNG + SVG 图标
 contrib/install-linux.sh            Linux 用户级一键安装脚本
 contrib/build-deb.sh                Debian/Ubuntu .deb 打包脚本（模板在 contrib/debian/，输出到 dist/）
+contrib/build-windows.bat           Windows 接收端 GUI 构建脚本（release）
 LICENSE-MIT / LICENSE-APACHE        许可证文本（MIT OR Apache-2.0）
 audio_http.py                       旧的浏览器 HTTP 音频流方案（legacy，仅作备用）
 ```
@@ -223,25 +225,37 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 
 ## Windows 使用
 
-当前仓库在 Linux 上开发并验证；Windows 端代码（`cpal` WASAPI 输出 + NSH Win32 托盘/窗口）已写好但
-**还需要在 Windows 机器上首次构建与人工验证**。步骤（任一方式）：
+Windows 端（`cpal` WASAPI 输出 + NSH Win32 托盘/窗口）已完成首次构建与人工验证（2026-12-20）：
+构建脚本/手动 cargo 构建、连接 Linux 发送端并播放、托盘与关闭隐藏、配置保存
+（`%APPDATA%\krdp-audio-relay\receiver.json`）、语言切换与 `winresource` 图标嵌入均验证通过。
+步骤（任一方式）：
 
-**方式 A：普通 cargo（推荐，不需要 NSH CLI）**
+**方式 A：构建脚本（推荐）**
 
 1. 安装 Rust（MSVC 工具链，edition 2024 需要 Rust ≥ 1.85）、Visual Studio Build Tools（C++ 工作负载）；
    `opusic-sys` 的 bundled 构建还需要 CMake（VS 通常自带，否则 `winget install Kitware.CMake`）。
-2. 把整个仓库（至少 `ui-recv/` 和 `crates/` 保持相对位置）拷到 Windows。
-3. 在仓库根目录：
+2. 把整个仓库拷到 Windows，在仓库根目录运行：
+
+   ```powershell
+   contrib\build-windows.bat
+   ```
+
+   脚本会定位 Windows SDK 的 `rc.exe`（写入 `RC_PATH`），构建 release workspace 和接收端 GUI。
+
+**方式 B：手动 cargo（不需要 NSH CLI）**
+
+1. 同上准备好 MSVC 工具链、Build Tools 与 CMake。
+2. 在仓库根目录：
 
    ```powershell
    cargo build --release --manifest-path ui-recv\Cargo.toml
    ```
 
-4. 运行 `ui-recv\target\release\krdp-audio-relay-recv-gui.exe`。窗口出现后填 Linux 机器的局域网 IP（如 `192.168.1.100`）
+3. 运行 `ui-recv\target\release\krdp-audio-relay-recv-gui.exe`。窗口出现后填 Linux 机器的局域网 IP（如 `192.168.1.100`）
    和端口 `47800`，点“连接”。Windows 首次运行若弹出防火墙提示，因为接收端是**主动外连**，可直接允许或取消，
    不影响使用。关闭窗口会隐藏到系统托盘；从托盘菜单“退出”。
 
-**方式 B：NSH 打包**
+**方式 C：NSH 打包**
 
 ```powershell
 nsh package ui-recv --target windows
@@ -252,10 +266,8 @@ nsh package ui-recv --target windows
 由于 `ui-recv` crate 通过相对路径依赖 `../crates/krdp-audio-relay-core`，打包时请保持仓库目录结构。
 Windows 端只运行接收端 GUI；发送 daemon 和发送端配置 GUI 都只在 Linux 上运行。
 
-Windows 端的已知未验证点：本机没有 Windows 工具链，无法编译/运行验证；`cpal` 输出按 48 kHz 立体声
-f32 打开默认输出设备（如设备/驱动不支持该格式，`last_error` 会显示错误）；托盘图标、关闭隐藏、配置保存
-（`%APPDATA%\krdp-audio-relay\receiver.json`）、界面语言切换与 `winresource` 图标嵌入需在 Windows 上确认。
-Linux 上的 NSH 窗口/托盘/图标/语言切换已实测工作。
+说明：`cpal` 输出按 48 kHz 立体声 f32 打开系统默认输出设备（如设备/驱动不支持该格式，`last_error`
+会显示错误）。其他 Windows 版本或特殊声卡驱动未逐一覆盖。Linux 上的 NSH 窗口/托盘/图标/语言切换也已实测工作。
 
 ## 自动化测试与性能（2026-12-20，Linux）
 
@@ -302,7 +314,7 @@ module-null-sink` 建了 `krdp_audio_relay` / `krdp_audio_relay_out` 两个测�
 ## 已知问题 / 后续
 
 * 公网直连（TLS、认证、NAT 穿透）未做。
-* Windows 端首次构建/托盘/播放需人工验证（见上）。
+* Windows 端构建与基本使用已实测（见上）；其他 Windows 版本/声卡驱动未逐一覆盖。
 * 接收端 GUI 固定播放到系统默认输出设备；多输出设备选择只在无头 CLI 的 `--output` 中保留。
 * 发送端 GUI 的启动/停止按钮依赖 systemd 用户会话；无 systemd 的环境只能手动启动 `krdp-audio-relayd`。
 * 发送端在这台机器上如遇 KDE 显示“没有音频设备”，那是 SDDM greeter 占据 seat、`/dev/snd` ACL 只给
