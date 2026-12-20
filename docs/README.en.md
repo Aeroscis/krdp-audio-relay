@@ -60,6 +60,7 @@ replace the receiver GUI.
 ```
 .github/workflows/ci.yml         GitHub Actions CI (Linux tests/GUI builds/.deb smoke test + Windows build; v* tags create GitHub Releases)
 CHANGELOG.md                        release history (Keep a Changelog format)
+AGENTS.md                           repository conventions (e.g. release notes Chinese first, then English)
 Cargo.toml                          Rust workspace (core + CLI)
 crates/krdp-audio-relay-core/             protocol, Opus/PCM codecs, Pulse/CPAL backends, sender daemon, receiver engine, IPC
 crates/krdp-audio-relay-cli/              krdp-audio-relayd (sender daemon), krdp-audio-relay-recv (headless receiver)
@@ -73,6 +74,7 @@ contrib/icons/                      sender/receiver PNG + SVG icons
 contrib/install-linux.sh            one-shot per-user Linux install script
 contrib/build-deb.sh                Debian/Ubuntu .deb packaging script (templates in contrib/debian/, output in dist/)
 contrib/build-windows.bat           Windows receiver GUI release build script
+contrib/windows/installer.iss       Windows installer (Inno Setup) script
 LICENSE-MIT / LICENSE-APACHE        license texts (MIT OR Apache-2.0)
 audio_http.py                       legacy browser HTTP audio stream (fallback only)
 ```
@@ -256,7 +258,10 @@ The Windows side (`cpal` WASAPI output plus the NSH Win32 tray/window) completed
 manual verification on 2026-12-20: build script / plain cargo build, connecting to a Linux sender and
 playback, tray and close-to-tray behavior, config persistence
 (`%APPDATA%\krdp-audio-relay\receiver.json`), language switch and `winresource` icon embedding were
-all verified. Steps (any method):
+all verified. Every GitHub Release ships two Windows packages: the portable
+`krdp-audio-relay_<version>_windows-x64.zip` (receiver GUI + CLI) and the Inno Setup installer
+`krdp-audio-relay_<version>_windows-x64_setup.exe` (script in `contrib/windows/installer.iss`;
+installs per-user with a Start Menu entry and an optional desktop shortcut). Steps (any method):
 
 **Method A: build script (recommended)**
 

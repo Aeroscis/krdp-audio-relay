@@ -51,6 +51,7 @@ Español、한국어 8 种；未手动选择过时启动按系统 locale 自动�
 ```
 .github/workflows/ci.yml         GitHub Actions CI（Linux 测试/GUI 构建/.deb 冒烟 + Windows 构建；v* tag 自动建 GitHub Release）
 CHANGELOG.md                        版本变更记录（Keep a Changelog 格式）
+AGENTS.md                           仓库协作约定（Release 说明中文在前英文在后等）
 Cargo.toml                          Rust workspace（core + CLI）
 crates/krdp-audio-relay-core/             协议、Opus/PCM 编解码、Pulse/CPAL 后端、发送 daemon、接收引擎、IPC
 crates/krdp-audio-relay-cli/              krdp-audio-relayd（发送 daemon）、krdp-audio-relay-recv（无头接收端）
@@ -64,6 +65,7 @@ contrib/icons/                     发送端/接收端 PNG + SVG 图标
 contrib/install-linux.sh            Linux 用户级一键安装脚本
 contrib/build-deb.sh                Debian/Ubuntu .deb 打包脚本（模板在 contrib/debian/，输出到 dist/）
 contrib/build-windows.bat           Windows 接收端 GUI 构建脚本（release）
+contrib/windows/installer.iss       Windows 安装包（Inno Setup）脚本
 LICENSE-MIT / LICENSE-APACHE        许可证文本（MIT OR Apache-2.0）
 audio_http.py                       旧的浏览器 HTTP 音频流方案（legacy，仅作备用）
 ```
@@ -229,6 +231,10 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 Windows 端（`cpal` WASAPI 输出 + NSH Win32 托盘/窗口）已完成首次构建与人工验证（2026-12-20）：
 构建脚本/手动 cargo 构建、连接 Linux 发送端并播放、托盘与关闭隐藏、配置保存
 （`%APPDATA%\krdp-audio-relay\receiver.json`）、语言切换与 `winresource` 图标嵌入均验证通过。
+每次 GitHub Release 同时提供两种 Windows 包：便携版
+`krdp-audio-relay_<version>_windows-x64.zip`（接收端 GUI + CLI）和 Inno Setup 安装包
+`krdp-audio-relay_<version>_windows-x64_setup.exe`（安装向导，脚本见
+`contrib/windows/installer.iss`，默认装到当前用户目录并创建开始菜单入口，可选桌面快捷方式）。
 步骤（任一方式）：
 
 **方式 A：构建脚本（推荐）**

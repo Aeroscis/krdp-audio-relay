@@ -87,13 +87,35 @@ jobs:
         shell: cmd
         run: call contrib\build-windows.bat
 
-      - name: Upload receiver GUI artifact
+      - name: Package Windows zip and installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $ver = (Select-String -Path crates\krdp-audio-relay-core\Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          Compress-Archive -Force `
+            -Path ui-recv\target\release\krdp-audio-relay-recv-gui.exe, target\release\krdp-audio-relay-recv.exe `
+            -DestinationPath "dist\krdp-audio-relay_${ver}_windows-x64.zip"
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
+            $candidate = Join-Path $pf86 "Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) {
+              $iscc = $candidate
+            } else {
+              choco install innosetup -y --no-progress
+              $iscc = $candidate
+            }
+          }
+          & $iscc "/DAppVersion=$ver" "contrib\windows\installer.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
+
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: krdp-audio-relay-windows
-          path: |
-            ui-recv/target/release/krdp-audio-relay-recv-gui.exe
-            target/release/krdp-audio-relay-recv.exe
+          path: dist/krdp-audio-relay_*
 
   release:
     name: GitHub Release (tags)
@@ -111,18 +133,11 @@ jobs:
           name: krdp-audio-relay-linux-deb
           path: dist
 
-      - name: Download Windows binaries
+      - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
           name: krdp-audio-relay-windows
-          path: win
-
-      - name: Package Windows zip
-        run: |
-          # download-artifact preserves the upload paths, so the .exe files live
-          # under nested directories; zip them flat into the release asset.
-          find win -type f -name '*.exe' -exec \
-            zip -j "dist/krdp-audio-relay_${GITHUB_REF_NAME}_windows-x64.zip" {} +
+          path: dist
 
       - name: Extract release notes from CHANGELOG.md
         run: |
@@ -144,6 +159,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file release-notes.md
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* \
