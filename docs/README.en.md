@@ -79,6 +79,12 @@ LICENSE-MIT / LICENSE-APACHE        license texts (MIT OR Apache-2.0)
 audio_http.py                       legacy browser HTTP audio stream (fallback only)
 ```
 
+## Documentation
+
+* [User guide](user-guide.en.md) ([中文](user-guide.md)): installation, first-time setup, both GUIs and the settings page, configuration options, CLI reference, autostart behavior and troubleshooting.
+* [Development and architecture](development.en.md) ([中文](development.md)): architecture and process model, protocol, adaptive playout buffer and drift compensation, build and tests, benchmarks, packaging, CI and release flow.
+* [CHANGELOG.md](../CHANGELOG.md): release history (Chinese first, then English).
+
 ## Key design decisions
 
 | Item | Choice |
@@ -213,19 +219,26 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   only on the headless CLI for tests/advanced use).
 * Shows only the connection state and latency (playout buffer + output device, refreshed every second);
   no frame counts, byte counts, queue or other internal counters.
-* The top-right language dropdown (left of the About button) supports 中文, English, 日本語, Deutsch, Français,
-  Italiano, Español, 한국어 and updates the window title, UI text and tray menu.
-* The rightmost top-right "关于 / About" button opens an About page showing the software version
-  (`v0.1.0 · Receiver GUI`), project URL `https://github.com/Aeroscis/krdp-audio-relay`, UI
-  framework, transport protocol, license (MIT OR Apache-2.0) and description, with Back / Close buttons.
+* The top-right **gear button** opens the Settings page, which contains the UI language (中文, English, 日本語,
+  Deutsch, Français, Italiano, Español, 한국어), the **Launch receiver at login** toggle, and the About information
+  (software version `v0.1.0 · Receiver GUI`, project URL `https://github.com/Aeroscis/krdp-audio-relay`, UI
+  framework, transport protocol, license MIT OR Apache-2.0 and description). Changing the language applies and
+  saves (`ui.json`) immediately; the window title, UI text and tray menu update accordingly.
+* **Launch at login (receiver)**: on Linux it writes/hides `~/.config/autostart/krdp-audio-relay-recv-gui.desktop`
+  (`Hidden=true` overrides a system-wide `/etc/xdg/autostart` entry); on Windows it writes/deletes the
+  `KrdpAudioRelayReceiver` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. The settings page shows
+  the real current state.
 * Contains no sender-side configuration or daemon control.
 
 **Sender config GUI (`krdp-audio-relay-send-gui`, Linux only)**
 * Separate tray-resident process (blue icon; left click shows the main window, the tray menu has
   "Show main window / Quit"; closing the window only hides it to the tray, quit from the tray menu; quitting
   the GUI does not stop the daemon). The install script also installs its autostart entry
-  `krdp-audio-relay-send-gui.desktop`. The top-right
-  language dropdown offers the same eight languages (auto-selected from locale at startup) and updates the window title and UI text.
+  `krdp-audio-relay-send-gui.desktop`. The top-right **gear button** opens the Settings page, which contains the
+  UI language (the same eight languages, auto-selected from locale at startup), **Launch sender config at login**
+  (writes/hides `~/.config/autostart/krdp-audio-relay-send-gui.desktop`), **Start sender daemon at login (systemd)**
+  (managed with `systemctl --user enable/disable krdp-audio-relayd.service`) and the About information (version
+  `v0.1.0 · Sender config GUI`, project URL, UI framework, transport protocol, license MIT OR Apache-2.0 and description).
 * All editable settings are shown: capture source, listen address, listen port, codec (Combobox:
   Opus / PCM s16le) and Opus bitrate; each label has a `?` hover tooltip.
 * **Start / stop sender button**: shows "启动发送端 / Start sender" while the daemon is not running;
@@ -238,9 +251,6 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   port/bind immediately, applies source/codec to new connections); with the daemon stopped it writes the file.
 * Status rows show only listen address / receiver connection / latency (reported by the receiver via
   `STATS`) — no frame/byte counters.
-* The rightmost top-right "关于 / About" button (the language dropdown is to its left) opens an About page
-  showing the software version (`v0.1.0 · Sender config GUI`), project URL, UI framework, transport
-  protocol, license (MIT OR Apache-2.0) and description, with Back / Close buttons.
 * Fully decoupled from the receiver GUI: with both running there are three independent processes
   (daemon + send-gui + recv-gui); a Linux local loopback test should start all three (or use the headless
   CLI in place of recv-gui).

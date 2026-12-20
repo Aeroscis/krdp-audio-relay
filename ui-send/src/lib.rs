@@ -23,6 +23,8 @@ use krdp_audio_relay_core::config::{
 use krdp_audio_relay_core::ipc::{self, IpcRequest};
 use krdp_audio_relay_core::i18n::{normalize_ui_language, ui_language_name, UI_LANGUAGES};
 
+const SEND_AUTOSTART_ID: &str = "krdp-audio-relay-send-gui.desktop";
+
 // Embedded as PNG (data URI): NSH 0.9 Linux treats SVG tray icons as a
 // monochrome template and paints them solid white/black.
 const SENDER_TRAY_ICON: &str = "data:image/png;base64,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";
@@ -213,23 +215,112 @@ fn language_select(lang: Signal<String>, lang_flip: Signal<bool>) -> impl IntoEl
         )
 }
 
-fn about_button(lang: Signal<String>, about_open: Signal<bool>) -> impl IntoElement {
+fn settings_button(
+    lang: Signal<String>,
+    settings_open: Signal<bool>,
+    on_open: impl Fn() + 'static,
+) -> impl IntoElement {
     view()
         .flex_shrink_0()
         .justify_center()
+        .w(px(34.0))
         .min_h(px(30.0))
-        .px_4()
-        .py_1()
         .rounded(px(4.0))
         .bg(rgb(0x2a2a33))
         .active(|s| s.opacity(0.7))
-        .on_press(move || about_open.set(true))
+        .on_press(move || {
+            on_open();
+            settings_open.set(true);
+        })
+        .tooltip(
+            tooltip()
+                .placement(Placement::Bottom)
+                .rounded_md()
+                .bg(rgb(0x2b2b36))
+                .px_2()
+                .py_1()
+                .child(
+                    text(move || tr(lang.get().as_str(), "设置", "Settings"))
+                        .text_sm().pt(px(1.0))
+                        .text_color(rgb(0xe6e6ea)),
+                ),
+        )
         .child(
-            text(move || tr(lang.get().as_str(), "关于", "About"))
-                .text_sm().pt(px(1.0))
+            text("⚙")
+                .text_lg().pt(px(1.0))
                 .text_color(rgb(0xffffff))
                 .whitespace_nowrap(),
         )
+}
+
+fn toggle_switch(
+    lang: Signal<String>,
+    on: Signal<bool>,
+    on_change: impl Fn(bool) + 'static,
+) -> impl IntoElement {
+    view()
+        .flex_shrink_0()
+        .justify_center()
+        .min_w(px(88.0))
+        .min_h(px(34.0))
+        .px_3()
+        .py_1()
+        .rounded(px(6.0))
+        .bg(move || {
+            if on.get() {
+                rgb(0x2563eb)
+            } else {
+                rgb(0x34343f)
+            }
+        })
+        .active(|s| s.opacity(0.7))
+        .on_press(move || on_change(!on.get()))
+        .child(
+            text(move || {
+                if on.get() {
+                    tr(lang.get().as_str(), "已开启", "On")
+                } else {
+                    tr(lang.get().as_str(), "已关闭", "Off")
+                }
+            })
+            .text_sm().pt(px(1.0))
+            .text_color(rgb(0xffffff))
+            .whitespace_nowrap(),
+        )
+}
+
+fn settings_row(
+    lang: Signal<String>,
+    zh: &'static str,
+    en: &'static str,
+    help_zh: &'static str,
+    help_en: &'static str,
+    control: impl IntoElement,
+) -> impl IntoElement {
+    view()
+        .w_full()
+        .min_h(px(42.0))
+        .flex_shrink_0()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap_3()
+        .child(
+            view()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex_row()
+                .items_center()
+                .gap_1()
+                .child(
+                    text(move || tr(lang.get().as_str(), zh, en))
+                        .text_sm().pt(px(1.0))
+                        .whitespace_normal()
+                        .text_color(rgb(0xe6e6ea)),
+                )
+                .child(help_tip(lang, help_zh, help_en)),
+        )
+        .child(control)
 }
 
 fn about_row(
@@ -255,14 +346,18 @@ fn about_row(
         .child(view().flex_1().min_w(px(0.0)).child(value))
 }
 
-fn about_page(
+fn settings_page(
     lang: Signal<String>,
-    about_open: Signal<bool>,
+    lang_flip: Signal<bool>,
+    settings_open: Signal<bool>,
+    sender_autostart: Signal<bool>,
+    daemon_autostart: Signal<bool>,
+    settings_error: Signal<String>,
     role_zh: &'static str,
     role_en: &'static str,
 ) -> impl IntoElement {
     const PROJECT_URL: &str = "https://github.com/Aeroscis/krdp-audio-relay";
-    let close = move || about_open.set(false);
+    let close = move || settings_open.set(false);
     let version = env!("CARGO_PKG_VERSION");
     view()
         .flex_1()
@@ -273,9 +368,9 @@ fn about_page(
             view()
                 .flex_1()
                 .w_full()
-                .gap_4()
+                .gap_3()
                 .px_6()
-                .py_5()
+                .py_4()
                 .child(
                     view()
                         .w_full()
@@ -287,7 +382,7 @@ fn about_page(
                             view()
                                 .gap_1()
                                 .child(
-                                    text(move || tr(lang.get().as_str(), "关于", "About"))
+                                    text(move || tr(lang.get().as_str(), "设置", "Settings"))
                                         .text_xl().pt(px(1.0))
                                         .text_color(rgb(0xffffff)),
                                 )
@@ -301,9 +396,88 @@ fn about_page(
                         .flex_shrink_0()
                         .gap_3()
                         .px_5()
-                        .py_5()
+                        .py_4()
                         .rounded(px(12.0))
                         .bg(rgb(0x1f1f26))
+                        .child(settings_row(
+                            lang,
+                            "界面语言",
+                            "Language",
+                            "选择界面显示语言；更改后立即生效并保存。",
+                            "Choose the display language for the interface.",
+                            language_select(lang, lang_flip),
+                        ))
+                        .child(settings_row(
+                            lang,
+                            "开机自启（发送端配置）",
+                            "Launch sender config at login",
+                            "登录系统时自动启动发送端配置 GUI。",
+                            "Launch the sender configuration GUI automatically when you sign in.",
+                            toggle_switch(lang, sender_autostart, move |next| {
+                                match krdp_audio_relay_core::autostart::set_enabled(
+                                    SEND_AUTOSTART_ID,
+                                    "KRdp Audio Relay Sender",
+                                    next,
+                                ) {
+                                    Ok(()) => {
+                                        sender_autostart.set(next);
+                                        settings_error.set(String::new());
+                                    }
+                                    Err(e) => settings_error.set(format!(
+                                        "{}: {e}",
+                                        tr(
+                                            lang.get().as_str(),
+                                            "更新开机自启失败",
+                                            "Failed to update autostart"
+                                        )
+                                    )),
+                                }
+                            }),
+                        ))
+                        .child(settings_row(
+                            lang,
+                            "开机自启（发送端 daemon，systemd）",
+                            "Start sender daemon at login (systemd)",
+                            "启用 krdp-audio-relayd 的 systemd 用户服务，登录时自动启动发送端 daemon。",
+                            "Enable the krdp-audio-relayd systemd user service so the sender daemon starts when you sign in.",
+                            toggle_switch(lang, daemon_autostart, move |next| {
+                                match set_daemon_autostart(next) {
+                                    Ok(()) => {
+                                        daemon_autostart.set(daemon_autostart_enabled());
+                                        settings_error.set(String::new());
+                                    }
+                                    Err(e) => settings_error.set(format!(
+                                        "{}: {e}",
+                                        tr(
+                                            lang.get().as_str(),
+                                            "更新开机自启失败",
+                                            "Failed to update autostart"
+                                        )
+                                    )),
+                                }
+                            }),
+                        ))
+                        .child(
+                            text(move || settings_error.get())
+                                .text_sm().pt(px(1.0))
+                                .whitespace_normal()
+                                .text_color(rgb(0xf87171)),
+                        ),
+                )
+                .child(
+                    view()
+                        .w_full()
+                        .flex_shrink_0()
+                        .gap_3()
+                        .px_5()
+                        .py_4()
+                        .rounded(px(12.0))
+                        .bg(rgb(0x1f1f26))
+                        .child(
+                            text(move || tr(lang.get().as_str(), "关于", "About"))
+                                .text_lg().pt(px(1.0))
+                                .text_color(rgb(0xffffff)),
+                        )
                         .child(about_row(
                             lang,
                             "软件版本",
@@ -538,12 +712,38 @@ fn stop_sender() -> Result<(), String> {
     }
 }
 
+fn daemon_autostart_enabled() -> bool {
+    Command::new("systemctl")
+        .args(["--user", "is-enabled", "krdp-audio-relayd.service"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+fn set_daemon_autostart(enable: bool) -> Result<(), String> {
+    let action = if enable { "enable" } else { "disable" };
+    let out = Command::new("systemctl")
+        .args(["--user", action, "krdp-audio-relayd.service"])
+        .output()
+        .map_err(|e| format!("systemctl: {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(trimmed_output(&out))
+    }
+}
+
 #[component]
 pub fn App() -> impl IntoElement {
     // Stay alive in the system tray when the window is closed.
     set_quit_mode(QuitMode::Explicit);
     let shown = signal(true);
-    let about_open = signal(false);
+    let settings_open = signal(false);
+    let settings_error = signal(String::new());
+    let sender_autostart = signal(krdp_audio_relay_core::autostart::is_enabled(
+        SEND_AUTOSTART_ID,
+    ));
+    let daemon_autostart = signal(daemon_autostart_enabled());
 
     let ui_cfg = load_json_or_default::<UiConfig>(&ui_config_path());
     let lang = signal(ui_cfg.startup_language().to_string());
@@ -1140,8 +1340,15 @@ pub fn App() -> impl IntoElement {
                                     .flex_row()
                                     .items_center()
                                     .gap_2()
-                                    .child(language_select(lang, lang_flip))
-                                    .child(about_button(lang, about_open)),
+                                    .child(settings_button(lang, settings_open, move || {
+                                        sender_autostart.set(
+                                            krdp_audio_relay_core::autostart::is_enabled(
+                                                SEND_AUTOSTART_ID,
+                                            ),
+                                        );
+                                        daemon_autostart.set(daemon_autostart_enabled());
+                                        settings_error.set(String::new());
+                                    })),
                             ),
                     )
                     .child(sender_card)
@@ -1164,18 +1371,32 @@ pub fn App() -> impl IntoElement {
     // every label/button from scratch with the new strings (in-place reactive
     // text changes on Linux can keep stale flex-height/width metrics and clip
     // text).
+    let build_settings = move || {
+        settings_page(
+            lang,
+            lang_flip,
+            settings_open,
+            sender_autostart,
+            daemon_autostart,
+            settings_error,
+            "发送端配置 GUI",
+            "Sender config GUI",
+        )
+    };
     let content = move || {
-        when(move || about_open.get(), move || {
-            about_page(
-                lang,
-                about_open,
-                "发送端配置 GUI",
-                "Sender config GUI",
-            )
-        })
+        let build_for_lang = build_ui.clone();
+        let build_for_settings = build_settings.clone();
+        when(
+            move || settings_open.get(),
+            move || {
+                let first = build_for_settings.clone();
+                let second = build_for_settings.clone();
+                when(move || lang_flip.get(), move || first()).otherwise(move || second())
+            },
+        )
         .otherwise(move || {
-            let first = build_ui.clone();
-            let second = build_ui.clone();
+            let first = build_for_lang.clone();
+            let second = build_for_lang.clone();
             when(move || lang_flip.get(), move || first()).otherwise(move || second())
         })
     };

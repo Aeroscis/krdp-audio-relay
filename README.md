@@ -70,6 +70,12 @@ LICENSE-MIT / LICENSE-APACHE        许可证文本（MIT OR Apache-2.0）
 audio_http.py                       旧的浏览器 HTTP 音频流方案（legacy，仅作备用）
 ```
 
+## 文档
+
+* [用户指南](docs/user-guide.md)（[English](docs/user-guide.en.md)）：安装、首次配置、两个 GUI 及设置页、配置项说明、命令行参考、开机自启机制、故障排查。
+* [开发与架构文档](docs/development.md)（[English](docs/development.en.md)）：架构与进程模型、协议、自适应缓冲与漂移补偿算法、构建与测试、性能基准、打包、CI 与发版流程。
+* [CHANGELOG.md](CHANGELOG.md)：版本变更记录（中文在前、English 在后）。
+
 ## 关键设计决定
 
 | 项目 | 选择 |
@@ -196,16 +202,23 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
   `~/.config/krdp-audio-relay/receiver.json`。
 * **不提供输出设备填写**：声音固定播放到系统默认输出设备（`--output` 只保留在无头 CLI 里供测试/高级用途）。
 * 只显示连接状态与延迟（播放缓冲 + 输出设备延迟，每 1 s 刷新）；不显示帧数、字节数、队列等内部计数。
-* 右上角语言下拉框（在“关于”按钮左侧）支持 中文、English、日本語、Deutsch、Français、Italiano、Español、한국어；
-  窗口标题、界面文字、托盘菜单与窗口图标随语言设置。
-* 右上角最右侧是“关于 / About”按钮：关于页显示软件版本号（`v0.1.0 · 接收端 GUI`）、项目地址
-  `https://github.com/Aeroscis/krdp-audio-relay`、界面框架、传输协议、许可证（MIT OR Apache-2.0）和功能说明，带“返回 / 关闭”。
+* 右上角是**设置齿轮**按钮：设置页包含界面语言（中文、English、日本語、Deutsch、Français、Italiano、
+  Español、한국어）、**开机自启（接收端）**开关，以及“关于”信息（软件版本号 `v0.1.0 · 接收端 GUI`、项目地址
+  `https://github.com/Aeroscis/krdp-audio-relay`、界面框架、传输协议、许可证 MIT OR Apache-2.0 和功能说明）。
+  切换语言立即生效并保存（`ui.json`），窗口标题、界面文字与托盘菜单随之更新。
+* **开机自启（接收端）**：Linux 写入/隐藏 `~/.config/autostart/krdp-audio-relay-recv-gui.desktop`
+  （`Hidden=true` 可覆盖 `/etc/xdg/autostart` 中的系统级自启动项）；Windows 写入/删除
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `KrdpAudioRelayReceiver`。设置页显示当前实际状态。
 * 不包含任何发送端配置 / daemon 控制功能。
 
 **发送端配置 GUI（`krdp-audio-relay-send-gui`，仅 Linux）**
 * 独立托盘常驻进程（蓝色图标；左键显示主窗口，托盘菜单含“显示主窗口 / 退出”；关闭窗口只隐藏到托盘，
   退出请用托盘菜单；退出 GUI 不影响 daemon）。安装脚本同时安装其自启动项 `krdp-audio-relay-send-gui.desktop`。
-  右上角语言下拉框支持上述 8 种语言（启动按 locale 自动选择），窗口标题随之切换。
+  右上角是**设置齿轮**按钮：设置页包含界面语言（上述 8 种，启动按 locale 自动选择）、
+  **开机自启（发送端配置）**（写入/隐藏 `~/.config/autostart/krdp-audio-relay-send-gui.desktop`）、
+  **开机自启（发送端 daemon，systemd）**（通过 `systemctl --user enable/disable krdp-audio-relayd.service`
+  管理 systemd 用户服务）以及“关于”信息（版本号 `v0.1.0 · 发送端配置 GUI`、项目地址、界面框架、
+  传输协议、许可证 MIT OR Apache-2.0 和功能说明）。
 * 所有可改设置都显示在表单里：采集源、监听地址、监听端口、编码（Combobox：Opus / PCM s16le）、Opus 码率；
   每项旁边有 `?` 悬停 tooltip 说明。
 * **启动 / 停止发送端按钮**：daemon 未运行时显示“启动发送端”，点击先保存当前表单再拉起
@@ -215,8 +228,6 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * `保存并应用` 在所有设置项下方最右侧，保存整份配置：daemon 运行中优先走 Unix socket `set_config`
   （重写 `sender.json`、端口/bind 立即重绑、采集源/编码对新连接生效）；daemon 未运行则直接写文件。
 * 状态区只显示：监听地址 / 接收端连接 / 延迟（接收端上报，来自接收端的 `STATS`）——不显示发送帧数/字节数。
-* 右上角最右侧是“关于 / About”按钮（语言下拉框在其左侧）：关于页显示软件版本号（`v0.1.0 · 发送端配置 GUI`）、
-  项目地址、界面框架、传输协议、许可证（MIT OR Apache-2.0）和功能说明，带“返回 / 关闭”。
 * 与接收端 GUI 完全解耦：两者都在时是三个独立进程（daemon + send-gui + recv-gui），
   Linux 本地回环测试应同时启动这三个（或无头 CLI 替换 recv-gui）。
 

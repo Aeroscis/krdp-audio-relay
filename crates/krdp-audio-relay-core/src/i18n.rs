@@ -316,6 +316,100 @@ const TRANSLATIONS: &[(&str, [&str; 6])] = &[
         ],
     ),
     ("Receiver · plays remote audio locally", ["受信側 · リモートの音声をこの PC で再生", "Empfänger · spielt Remote-Audio lokal ab", "Récepteur · lit l’audio distant en local", "Ricevitore · riproduce localmente l’audio remoto", "Receptor · reproduce en local el audio remoto", "수신측 · 원격 오디오를 로컬에서 재생"]),
+    ("Settings", ["設定", "Einstellungen", "Paramètres", "Impostazioni", "Configuración", "설정"]),
+    ("Language", ["表示言語", "Sprache", "Langue", "Lingua", "Idioma", "언어"]),
+    ("Autostart", ["自動起動", "Autostart", "Démarrage automatique", "Avvio automatico", "Inicio automático", "자동 시작"]),
+    (
+        "Choose the display language for the interface.",
+        [
+            "インターフェースの表示言語を選択します。変更はすぐに反映・保存されます。",
+            "Anzeigesprache der Oberfläche wählen. Die Änderung wird sofort übernommen und gespeichert.",
+            "Choisissez la langue d’affichage de l’interface. La modification s’applique et est enregistrée immédiatement.",
+            "Scegli la lingua dell’interfaccia. La modifica si applica e viene salvata subito.",
+            "Elige el idioma de la interfaz. El cambio se aplica y guarda de inmediato.",
+            "인터페이스 표시 언어를 선택합니다. 변경 사항은 즉시 적용되고 저장됩니다.",
+        ],
+    ),
+    (
+        "Launch receiver at login",
+        [
+            "ログイン時に受信側を起動",
+            "Empfänger bei Anmeldung starten",
+            "Lancer le récepteur à la connexion",
+            "Avvia il ricevitore all’accesso",
+            "Iniciar el receptor al iniciar sesión",
+            "로그인 시 수신측 시작",
+        ],
+    ),
+    (
+        "Launch the receiver GUI automatically when you sign in.",
+        [
+            "ログイン時に受信側 GUI を自動で起動します。",
+            "Startet die Empfänger-GUI automatisch bei der Anmeldung.",
+            "Lance automatiquement l’interface du récepteur à la connexion.",
+            "Avvia automaticamente la GUI del ricevitore all’accesso.",
+            "Inicia automáticamente la GUI del receptor al iniciar sesión.",
+            "로그인 시 수신측 GUI를 자동으로 시작합니다.",
+        ],
+    ),
+    (
+        "Launch sender config at login",
+        [
+            "ログイン時に送信側設定を起動",
+            "Sender-Konfiguration bei Anmeldung starten",
+            "Lancer la configuration de l’émetteur à la connexion",
+            "Avvia la configurazione del mittente all’accesso",
+            "Iniciar la configuración del emisor al iniciar sesión",
+            "로그인 시 송신측 설정 시작",
+        ],
+    ),
+    (
+        "Launch the sender configuration GUI automatically when you sign in.",
+        [
+            "ログイン時に送信側設定 GUI を自動で起動します。",
+            "Startet die Sender-Konfigurations-GUI automatisch bei der Anmeldung.",
+            "Lance automatiquement l’interface de configuration de l’émetteur à la connexion.",
+            "Avvia automaticamente la GUI di configurazione del mittente all’accesso.",
+            "Inicia automáticamente la GUI de configuración del emisor al iniciar sesión.",
+            "로그인 시 송신측 설정 GUI를 자동으로 시작합니다.",
+        ],
+    ),
+    (
+        "Start sender daemon at login (systemd)",
+        [
+            "ログイン時に送信側デーモンを起動（systemd）",
+            "Sender-Daemon bei Anmeldung starten (systemd)",
+            "Démarrer le démon de l’émetteur à la connexion (systemd)",
+            "Avvia il daemon del mittente all’accesso (systemd)",
+            "Iniciar el demonio del emisor al iniciar sesión (systemd)",
+            "로그인 시 송신측 데몬 시작 (systemd)",
+        ],
+    ),
+    (
+        "Enable the krdp-audio-relayd systemd user service so the sender daemon starts when you sign in.",
+        [
+            "krdp-audio-relayd の systemd ユーザーサービスを有効にし、ログイン時に送信側デーモンを自動起動します。",
+            "Aktiviert den systemd-Benutzerdienst krdp-audio-relayd, damit der Sender-Daemon bei der Anmeldung startet.",
+            "Active le service utilisateur systemd krdp-audio-relayd pour que le démon de l’émetteur démarre à la connexion.",
+            "Abilita il servizio utente systemd krdp-audio-relayd così il daemon del mittente parte all’accesso.",
+            "Activa el servicio de usuario systemd krdp-audio-relayd para que el demonio del emisor se inicie al iniciar sesión.",
+            "krdp-audio-relayd systemd 사용자 서비스를 활성화하여 로그인 시 송신측 데몬을 자동으로 시작합니다.",
+        ],
+    ),
+    ("On", ["オン", "An", "Activé", "Attivo", "Activado", "켜짐"]),
+    ("Off", ["オフ", "Aus", "Désactivé", "Disattivo", "Desactivado", "꺼짐"]),
+    (
+        "Failed to update autostart",
+        [
+            "自動起動の更新に失敗しました",
+            "Autostart konnte nicht aktualisiert werden",
+            "Échec de la mise à jour du démarrage automatique",
+            "Aggiornamento dell’avvio automatico non riuscito",
+            "No se pudo actualizar el inicio automático",
+            "자동 시작을 업데이트하지 못했습니다",
+        ],
+    ),
+
 ];
 
 #[cfg(test)]

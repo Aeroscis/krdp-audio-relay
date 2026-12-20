@@ -8,6 +8,7 @@
 //! * [`ipc`] — local Unix-socket control protocol between daemon and UI
 //! * [`pulse`] — Linux audio backend (PipeWire/PulseAudio via libpulse-simple)
 
+pub mod autostart;
 pub mod codec;
 pub mod config;
 pub mod i18n;
