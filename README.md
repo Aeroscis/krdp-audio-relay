@@ -60,6 +60,8 @@ contrib/autostart/                  Linux 桌面自启动（发送端 / 接收�
 contrib/applications/              两个 GUI 的 .desktop 入口（图标/窗口匹配用）
 contrib/icons/                     发送端/接收端 PNG + SVG 图标
 contrib/install-linux.sh            Linux 用户级一键安装脚本
+contrib/build-deb.sh                Debian/Ubuntu .deb 打包脚本（模板在 contrib/debian/，输出到 dist/）
+LICENSE-MIT / LICENSE-APACHE        许可证文本（MIT OR Apache-2.0）
 audio_http.py                       旧的浏览器 HTTP 音频流方案（legacy，仅作备用）
 ```
 
@@ -68,11 +70,11 @@ audio_http.py                       旧的浏览器 HTTP 音频流方案（legac
 | 项目 | 选择 |
 |---|---|
 | 语言 | **Rust**（核心 + NSH UI，全栈一种语言；NSH 是 Rust 原生 UI 框架） |
-| 界面 | **NSH 0.9.0 原生界面，两个独立 app**：`krdp-audio-relay-recv-gui`（接收端 + 托盘，Windows/Linux）与 `krdp-audio-relay-send-gui`（发送端配置，仅 Linux）；中/英文切换，KRdp 显示器主题图标（发送端蓝色屏+三波纹喇叭角标 / 接收端青绿色屏+耳机角标） |
+| 界面 | **NSH 0.9.0 原生界面，两个独立 app**：`krdp-audio-relay-recv-gui`（接收端 + 托盘，Windows/Linux）与 `krdp-audio-relay-send-gui`（发送端配置，仅 Linux）；8 种语言下拉框（中文/English/日本語/Deutsch/Français/Italiano/Español/한국어），KRdp 显示器主题图标（发送端蓝色屏+三波纹喇叭角标 / 接收端青绿色屏+耳机角标） |
 | 进程模型 | **三个独立进程**：发送 daemon `krdp-audio-relayd` + 发送配置 GUI `krdp-audio-relay-send-gui` + 接收 GUI `krdp-audio-relay-recv-gui`；无头接收 CLI `krdp-audio-relay-recv` 另算。发送配置 GUI 与接收 GUI 不合并 |
 | 传输 | **TCP**，发送端监听、接收端连接（不被 Windows 入站防火墙拦、便于以后套 SSH 隧道/TLS） |
 | 编码 | 默认 **Opus** 10 ms、48 kHz 立体声、CBR 128 kbps；`--codec pcm` 可切 PCM s16le（调试/纯 LAN） |
-| 缓冲 | 接收端预填充 `buffer_ms`（默认 40 ms），超过 `预填充 + 4 帧` 丢最旧帧；欠载补静音 |
+| 缓冲 | 接收端自适应 jitter buffer（目标 `buffer_ms`，默认 40 ms）：缓冲液面低通滤波 + 整立体声帧 1 ms 交叉淡化滑步做时钟漂移补偿（±1000 ppm 可长期无欠载、无丢帧）；欠载后重新缓冲到目标再淡入、欠载边缘淡出；仅当缓冲超过 `目标 + 150 ms` 时才丢最旧整帧以限制延迟 |
 | 发送端结构 | 无头 `krdp-audio-relayd`（systemd 用户服务）+ 独立 `krdp-audio-relay-send-gui` 前端，本地 Unix socket JSON 通信；GUI 可启停 daemon 服务 |
 | 延迟显示 | 接收端每 1 s 通过 `KIND_STATS` 帧回传“播放缓冲 + 输出设备”延迟；发送端 GUI 显示“延迟（接收端）”，接收端 GUI 显示本地延迟；两端都不再显示帧数/字节数 |
 | 虚拟 sink | 通过 PipeWire 配置常驻，不设默认；daemon 默认采集 `krdp_audio_relay.monitor`，可在发送端配置 GUI 改源 |
@@ -123,6 +125,30 @@ libopus）、`gtk4`（NSH Linux 后端）。当前 Arch 机器上这些都已具
 `krdp-audio-relayd.service`；安装桌面自启动项 `krdp-audio-relay-recv-gui.desktop`、`krdp-audio-relay-send-gui.desktop`、两个 `.desktop` 入口和图标；
 如果当前 PipeWire 还没有
 `krdp_audio_relay` sink，则用 `pactl load-module module-null-sink` 立即加载（下次登录由 PipeWire 配置持久生效）。
+
+### 构建 .deb 安装包（Debian / Ubuntu，系统级安装）
+
+```bash
+./contrib/build-deb.sh
+# 产物：dist/krdp-audio-relay_0.1.0_amd64.deb
+sudo apt install ./dist/krdp-audio-relay_0.1.0_amd64.deb   # 或 sudo dpkg -i ...
+```
+
+脚本会先构建 release 模式的 workspace 与两个 NSH GUI，然后按 Debian 包结构组装并打包：
+`--skip-build` 可复用已有 release 二进制，`DEB_ARCH=arm64` 可覆盖架构；在有 `dpkg-deb` 的
+Debian/Ubuntu 上直接用它打包，在没有 `dpkg-deb` 的发行版（例如 Arch）上自动回退为
+`tar + python3` 的 ar 归档构建。安装包内容：
+
+* `/usr/bin/`：`krdp-audio-relayd`、`krdp-audio-relay-recv`、`krdp-audio-relay-recv-gui`、`krdp-audio-relay-send-gui`
+* `/usr/lib/systemd/user/krdp-audio-relayd.service`（postinst 中用 `systemctl --global enable` 启用）
+* `/etc/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`（虚拟 sink，conffile）
+* `/usr/share/applications/` 两个桌面入口、`/etc/xdg/autostart/` 两个托盘自启动项（conffile）
+* `/usr/share/icons/hicolor/256x256/apps/` 两个图标
+* `/usr/share/doc/krdp-audio-relay/`：中英文 README、copyright、`LICENSE-MIT`、`LICENSE-APACHE`
+
+依赖：`libc6, libpulse0, libgtk-4-1`；推荐 `pipewire, pipewire-pulse | pulseaudio, systemd`。
+卸载：`sudo apt remove krdp-audio-relay`。Arch 等非 Debian 用户继续用上面的 `install-linux.sh`
+用户级安装即可。
 
 ### 手动运行（不安装）
 
@@ -231,6 +257,18 @@ f32 打开默认输出设备（如设备/驱动不支持该格式，`last_error`
 （`%APPDATA%\krdp-audio-relay\receiver.json`）、界面语言切换与 `winresource` 图标嵌入需在 Windows 上确认。
 Linux 上的 NSH 窗口/托盘/图标/语言切换已实测工作。
 
+## 自动化测试与性能（2026-12-20，Linux）
+
+* `cargo test --workspace` 全绿：core 单元测试 12 passed（1 ignored），`tests/ab_compare.rs` 1 passed（1 ignored）。
+  覆盖 ±200/±1000 ppm 时钟漂移、2 帧突发到达、零漂移、欠载后重新缓冲、`目标 + 150 ms` 延迟上限、
+  滑步交叉淡化以及左右声道一致性（`slips_keep_left_and_right_channels_aligned`）。
+* A/B 仿真（旧版固定缓冲 vs 新版自适应缓冲，600 s、目标 40 ms）：±200/±1000 ppm 漂移下旧版出现
+  7–56 次欠载/丢帧，新版为 0；100 ms 网络卡顿后旧版还会持续出现 4–5 次欠载，新版在卡顿当下 1 次欠载后
+  重新缓冲恢复，之后 0 次。`live_link_old_vs_new`（默认 ignored）可在真实链路上复测。
+* 渲染吞吐（默认 ignored 的 benchmark）：40000 帧 × 10 ms 音频，debug 2.073 s（193× 实时），
+  release 0.069 s（5768× 实时），一路 48 kHz 立体声约占 0.017% 单核 CPU。跑法：
+  `cargo test -p krdp-audio-relay-core --release --lib render_throughput -- --ignored --nocapture`。
+
 ## 本机回环测试结果（2026-12-19，Linux）
 
 环境：PipeWire + pipewire-pulse，无硬件输出（KDE 会话只有 `auto_null`，另用 `pactl load-module
@@ -270,6 +308,11 @@ module-null-sink` 建了 `krdp_audio_relay` / `krdp_audio_relay_out` 两个测�
 * 发送端在这台机器上如遇 KDE 显示“没有音频设备”，那是 SDDM greeter 占据 seat、`/dev/snd` ACL 只给
   `sddm` 导致（把用户加入 `audio` 组并重新登录可恢复硬件声卡访问）；与本工具的虚拟 sink 捕获无关。
 * `audio_http.py` 是早期浏览器版本（延迟大、需浏览器），保留仅作应急。
+
+## 许可证
+
+本项目以 **MIT OR Apache-2.0** 双许可发布，任选其一；完整文本见仓库根目录的
+`LICENSE-MIT` 与 `LICENSE-APACHE`。
 
 ## 开发与分支模型
 

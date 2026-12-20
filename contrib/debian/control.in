@@ -1,0 +1,20 @@
+Package: krdp-audio-relay
+Version: @VERSION@
+Section: sound
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Aeroscis <42913277+Aeroscis@users.noreply.github.com>
+Installed-Size: @INSTALLED_SIZE@
+Depends: libc6, libpulse0, libgtk-4-1
+Recommends: pipewire, pipewire-pulse | pulseaudio, systemd
+Homepage: https://github.com/aeroscis/krdp-audio-relay
+Description: Low-latency LAN audio relay for KRdp remote desktop
+ KRdp (KDE's RDP server) does not support RDP audio redirection yet.
+ This package provides an independent LAN audio channel: the Linux sender
+ daemon captures a PipeWire/PulseAudio monitor source, encodes it with Opus
+ (10 ms frames, 48 kHz stereo) and streams it over TCP to a receiver on
+ Windows or Linux that plays it with a small jitter buffer.
+ .
+ It ships the sender daemon (krdp-audio-relayd), the sender configuration
+ GUI, the receiver GUI with tray icon, the headless receiver CLI, a PipeWire
+ virtual sink configuration, a systemd user service and desktop entries.

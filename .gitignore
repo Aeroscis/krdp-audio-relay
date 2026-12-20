@@ -15,3 +15,9 @@
 
 # Harness / agent workspace state (never publish)
 /.dsh
+
+# Packaging output
+/dist
+
+# Agent workspace state
+/.workbuddy

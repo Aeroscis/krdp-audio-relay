@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: krdp-audio-relay
+Source: https://github.com/aeroscis/krdp-audio-relay
+
+Files: *
+Copyright: 2026 Aeroscis <42913277+Aeroscis@users.noreply.github.com>
+License: MIT or Apache-2.0
+ This package is dual-licensed under MIT or Apache-2.0, at your option.
+ See /usr/share/doc/krdp-audio-relay/LICENSE-MIT and
+ /usr/share/doc/krdp-audio-relay/LICENSE-APACHE for the full license texts.

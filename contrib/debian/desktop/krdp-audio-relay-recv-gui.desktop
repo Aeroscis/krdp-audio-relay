@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KRdp Audio Relay Receiver
+Name[zh_CN]=KRdp Audio Relay 接收端
+Comment=KRdp Audio Relay receiver (tray)
+Comment[zh_CN]=KRdp Audio Relay 接收端（托盘）
+Exec=/usr/bin/krdp-audio-relay-recv-gui
+TryExec=/usr/bin/krdp-audio-relay-recv-gui
+Icon=krdp-audio-relay-receiver
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=false

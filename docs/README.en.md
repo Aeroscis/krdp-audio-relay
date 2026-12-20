@@ -69,6 +69,8 @@ contrib/autostart/                  Linux desktop autostart (sender / receiver t
 contrib/applications/               .desktop entries for both GUIs (icons / window matching)
 contrib/icons/                      sender/receiver PNG + SVG icons
 contrib/install-linux.sh            one-shot per-user Linux install script
+contrib/build-deb.sh                Debian/Ubuntu .deb packaging script (templates in contrib/debian/, output in dist/)
+LICENSE-MIT / LICENSE-APACHE        license texts (MIT OR Apache-2.0)
 audio_http.py                       legacy browser HTTP audio stream (fallback only)
 ```
 
@@ -77,11 +79,11 @@ audio_http.py                       legacy browser HTTP audio stream (fallback o
 | Item | Choice |
 |---|---|
 | Language | **Rust** (core + NSH UI, one language end to end; NSH is a Rust native UI framework) |
-| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only); Chinese/English switch, KRdp monitor-theme icons (blue sender screen + 3-wave speaker badge / teal receiver screen + headphones badge) |
+| UI | **NSH 0.9.0 native UI, two separate apps**: `krdp-audio-relay-recv-gui` (receiver + tray, Windows/Linux) and `krdp-audio-relay-send-gui` (sender config, Linux only); 8-language dropdown (中文/English/日本語/Deutsch/Français/Italiano/Español/한국어), KRdp monitor-theme icons (blue sender screen + 3-wave speaker badge / teal receiver screen + headphones badge) |
 | Process model | **Three independent processes**: sender daemon `krdp-audio-relayd` + sender config GUI `krdp-audio-relay-send-gui` + receiver GUI `krdp-audio-relay-recv-gui`; the headless receiver CLI `krdp-audio-relay-recv` is separate. The sender config GUI and receiver GUI are not merged |
 | Transport | **TCP**; the sender listens and the receiver connects (avoids inbound Windows firewall prompts and makes an SSH tunnel / TLS wrapper easy later) |
 | Codec | **Opus** by default: 10 ms, 48 kHz stereo, CBR 128 kbps; `--codec pcm` switches to PCM s16le (debug / plain LAN) |
-| Buffering | Receiver prefill `buffer_ms` (default 40 ms); more than `prefill + 4 frames` drops the oldest frame; underruns are filled with silence |
+| Buffering | Receiver adaptive jitter buffer (target `buffer_ms`, default 40 ms): low-pass filtered buffer-level drift controller with whole-frame 1 ms crossfaded slips (±1000 ppm with no long-term underruns or drops); after an underrun it re-buffers to the target and fades in, with fade-out at the underrun edge; oldest whole frames are dropped only above `target + 150 ms` to bound latency |
 | Sender structure | Headless `krdp-audio-relayd` (systemd user service) + separate `krdp-audio-relay-send-gui` frontend over a local Unix socket with JSON; the GUI can start/stop the daemon service |
 | Latency display | The receiver reports its playout+device latency every 1 s via a `KIND_STATS` frame; the sender GUI shows "Latency (receiver)", the receiver GUI shows its local latency; neither GUI shows frame/byte counters |
 | Virtual sink | Persistent via PipeWire config, not the default; the daemon captures `krdp_audio_relay.monitor` by default; the source can be changed in the sender config GUI |
@@ -134,6 +136,30 @@ enables the user service `krdp-audio-relayd.service`; installs the desktop autos
 `krdp-audio-relay-recv-gui.desktop` and `krdp-audio-relay-send-gui.desktop`, both `.desktop` application entries and the icons; and, if the current PipeWire session has no `krdp_audio_relay` sink yet, loads one
 immediately with `pactl load-module module-null-sink` (the PipeWire config makes it persistent from
 the next login on).
+
+### Build a .deb package (Debian / Ubuntu, system-wide install)
+
+```bash
+./contrib/build-deb.sh
+# output: dist/krdp-audio-relay_0.1.0_amd64.deb
+sudo apt install ./dist/krdp-audio-relay_0.1.0_amd64.deb   # or sudo dpkg -i ...
+```
+
+The script builds the workspace and both NSH GUIs in release mode, then assembles a Debian package:
+`--skip-build` reuses existing release binaries and `DEB_ARCH=arm64` overrides the architecture. It
+uses `dpkg-deb` when available (Debian/Ubuntu) and falls back to a `tar + python3` ar archive on
+distributions without it (e.g. Arch). Package contents:
+
+* `/usr/bin/`: `krdp-audio-relayd`, `krdp-audio-relay-recv`, `krdp-audio-relay-recv-gui`, `krdp-audio-relay-send-gui`
+* `/usr/lib/systemd/user/krdp-audio-relayd.service` (enabled globally via `systemctl --global enable` in postinst)
+* `/etc/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf` (virtual sink, conffile)
+* `/usr/share/applications/` two desktop entries, `/etc/xdg/autostart/` two tray autostart entries (conffiles)
+* `/usr/share/icons/hicolor/256x256/apps/` two icons
+* `/usr/share/doc/krdp-audio-relay/`: Chinese/English READMEs, copyright, `LICENSE-MIT`, `LICENSE-APACHE`
+
+Depends: `libc6, libpulse0, libgtk-4-1`; Recommends: `pipewire, pipewire-pulse | pulseaudio, systemd`.
+Uninstall with `sudo apt remove krdp-audio-relay`. Arch and other non-Debian users can keep using the
+per-user `install-linux.sh` above.
 
 ### Manual run (without installing)
 
@@ -262,6 +288,21 @@ close-to-tray behavior, config persistence (`%APPDATA%\krdp-audio-relay\receiver
 switch and the `winresource` icon embedding need to be confirmed on Windows. The NSH window/tray/icons/
 language switch have been tested working on Linux.
 
+## Automated tests and performance (2026-12-20, Linux)
+
+* `cargo test --workspace` is green: 12 core unit tests passed (1 ignored) and 1 test in
+  `tests/ab_compare.rs` passed (1 ignored). Coverage includes ±200/±1000 ppm clock drift, 2-frame
+  burst arrival, zero drift, re-buffering after an underrun, the `target + 150 ms` latency cap,
+  crossfaded slips and left/right channel alignment (`slips_keep_left_and_right_channels_aligned`).
+* A/B simulation (old fixed buffer vs new adaptive buffer, 600 s, 40 ms target): at ±200/±1000 ppm
+  drift the old buffer had 7–56 underruns/drops while the new one had 0; after a 100 ms network stall
+  the old buffer kept underrunning 4–5 times while the new one re-buffered after the single stall-time
+  underrun and then had 0. `live_link_old_vs_new` (ignored by default) repeats this on a live link.
+* Render throughput (ignored benchmark): 40000 frames × 10 ms of audio in 2.073 s on debug (193×
+  real-time) and 0.069 s on release (5768× real-time) — one 48 kHz stereo stream uses about 0.017% of
+  one CPU core. Run with:
+  `cargo test -p krdp-audio-relay-core --release --lib render_throughput -- --ignored --nocapture`.
+
 ## Local loopback test results (2026-12-19, Linux)
 
 Environment: PipeWire + pipewire-pulse, no hardware output (the KDE session only had `auto_null`; two
@@ -315,6 +356,11 @@ TCP 127.0.0.1:47800 → `krdp-audio-relay-recv --output krdp_audio_relay_out` �
   restore hardware sound-card access); it is unrelated to this tool's virtual sink capture.
 * `audio_http.py` is the early browser version (high latency, needs a browser); kept only as an
   emergency fallback.
+
+## License
+
+This project is dual-licensed under **MIT OR Apache-2.0**, at your option. Full texts are in
+`LICENSE-MIT` and `LICENSE-APACHE` at the repository root.
 
 ## Development and branch model
 

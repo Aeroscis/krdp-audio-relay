@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KRdp Audio Relay Sender
+Name[zh_CN]=KRdp Audio Relay 发送端
+Comment=KRdp Audio Relay sender configuration (tray)
+Comment[zh_CN]=KRdp Audio Relay 发送端配置（托盘）
+Exec=/usr/bin/krdp-audio-relay-send-gui
+TryExec=/usr/bin/krdp-audio-relay-send-gui
+Icon=krdp-audio-relay-sender
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
