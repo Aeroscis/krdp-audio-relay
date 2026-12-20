@@ -42,9 +42,10 @@ fn tr(lang: &str, zh: &'static str, en: &'static str) -> &'static str {
 
 fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl IntoElement {
     view()
-        .w(px(22.0))
-        .h(px(22.0))
+        .w(px(26.0))
+        .h(px(26.0))
         .flex_shrink_0()
+        .flex_row()
         .rounded_full()
         .bg(rgb(0x34343f))
         .items_center()
