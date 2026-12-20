@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 mod legacy {
     use super::*;
-    include!("legacy_playout.inc.rs");
+    include!("support/legacy_playout.rs");
 }
 use legacy::LegacyPlayout;
 

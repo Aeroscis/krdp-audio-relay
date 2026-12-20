@@ -19,14 +19,20 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+/// Samples per interleaved frame (one sample per channel).
+const FRAME_CH: usize = CHANNELS as usize;
+/// Frames per millisecond (48 kHz).
+const FRAMES_PER_MS: usize = SAMPLE_RATE as usize / 1000;
 /// Interleaved samples per millisecond (48 kHz × 2 channels).
-const SAMPLES_PER_MS: usize = SAMPLE_RATE as usize * CHANNELS as usize / 1000;
+const SAMPLES_PER_MS: usize = FRAMES_PER_MS * FRAME_CH;
 
-/// Length of the crossfade used when slipping a single sample (1 ms).
-const SLIP_LEN: usize = SAMPLES_PER_MS;
+/// Length of the crossfade used when slipping by one frame, in stereo frames
+/// (1 ms). Slips must always consume/duplicate whole frames: shifting an odd
+/// number of interleaved samples would swap the left and right channels.
+const SLIP_LEN: usize = FRAMES_PER_MS;
 /// Minimum spacing between two slips (3 ms), i.e. the maximum correction rate
-/// is about 3300 ppm.
-const SLIP_MIN_GAP: usize = 3 * SAMPLES_PER_MS;
+/// is about 6900 ppm (one 48 kHz frame per 3 ms).
+const SLIP_MIN_GAP: usize = 3 * FRAMES_PER_MS;
 /// Time constant of the low-pass filter applied to the buffer level before the
 /// drift controller sees it. Long enough to average out arrival jitter (frames
 /// arrive in bursts of up to ~20 ms), short enough to track clock drift.
@@ -48,9 +54,10 @@ pub struct PlayoutStats {
     pub played: u64,
     pub underruns: u64,
     pub queued_ms: u32,
-    /// Number of single-sample slips applied for clock-drift compensation.
+    /// Number of one-frame slips applied for clock-drift compensation.
     pub slips: u64,
-    /// Highest buffer level (ms) seen since playback last started.
+    /// Highest buffer level (ms) seen since playback last (re)started
+    /// (including re-buffering between underruns).
     pub peak_ms: u32,
 }
 
@@ -61,8 +68,8 @@ pub enum NextFrame {
     Underrun,
 }
 
-/// A one-sample time slip in progress. `Drop` consumes one extra sample
-/// (faster), `Dup` repeats one sample (slower); both are blended over
+/// A one-frame time slip in progress. `Drop` consumes one extra frame
+/// (faster), `Dup` repeats one frame (slower); both are blended per channel over
 /// [`SLIP_LEN`] samples so the edit is inaudible.
 #[derive(Debug, Clone, Copy)]
 enum Slip {
@@ -78,7 +85,7 @@ enum Slip {
 ///   by tens to thousands of ppm. A fixed-size buffer eventually hits either its
 ///   upper or its lower bound, which is heard as a periodic click/stutter. This
 ///   buffer instead measures its average fill level and, when it persistently
-///   deviates from the target, slips single samples (cross-faded) so the level
+///   deviates from the target, slips single frames (cross-faded per channel) so the level
 ///   stays at the target indefinitely.
 /// * A hard cap (`target + CAP_EXTRA_MS`) still bounds latency after a network
 ///   stall; underruns fade out/in instead of jumping to digital silence.
@@ -88,10 +95,10 @@ pub struct Playout {
     cap_samples: usize,
     started: bool,
     fade_in: bool,
-    /// Look-ahead sample held while a `Drop` slip is in progress.
-    la: Option<i16>,
+    /// Look-ahead frame held while a `Drop` slip is in progress.
+    la: Option<[i16; FRAME_CH]>,
     slip: Option<Slip>,
-    last_out: i16,
+    last_frame: [i16; FRAME_CH],
     since_slip: usize,
     /// Low-pass filtered buffer level, in frames per channel.
     level_f: f32,
@@ -116,7 +123,7 @@ impl Playout {
             fade_in: false,
             la: None,
             slip: None,
-            last_out: 0,
+            last_frame: [0; FRAME_CH],
             since_slip: usize::MAX,
             level_f: 0.0,
             slip_acc: 0.0,
@@ -164,6 +171,7 @@ impl Playout {
         self.fade_in = true;
         self.la = None;
         self.slip = None;
+        self.last_frame = [0; FRAME_CH];
         self.since_slip = usize::MAX;
         self.slip_acc = 0.0;
         self.level_f = self.target_samples as f32 / CHANNELS as f32;
@@ -175,6 +183,17 @@ impl Playout {
     fn blend(a: i16, b: i16, num: usize) -> i16 {
         let den = SLIP_LEN as i32;
         (a as i32 + ((b as i32 - a as i32) * num as i32) / den) as i16
+    }
+
+    fn pop_frame(&mut self) -> Option<[i16; FRAME_CH]> {
+        if self.queue.len() < FRAME_CH {
+            return None;
+        }
+        let mut frame = [0i16; FRAME_CH];
+        for s in frame.iter_mut() {
+            *s = self.queue.pop_front().unwrap();
+        }
+        Some(frame)
     }
 
     /// Render up to `out.len()` interleaved samples into `out` (the remainder is
@@ -189,16 +208,16 @@ impl Playout {
         // arrival jitter averages out; a persistent offset (clock drift) accumulates
         // into slips.
         {
-            let level = (self.queue.len() + self.la.iter().count()) as f32 / CHANNELS as f32;
-            let dt_s = total as f32 / (CHANNELS as f32 * SAMPLE_RATE as f32);
+            let level = (self.queue.len() / FRAME_CH + self.la.iter().count()) as f32;
+            let dt_s = (total - total % FRAME_CH) as f32 / (FRAME_CH as f32 * SAMPLE_RATE as f32);
             let alpha = dt_s / (LEVEL_FILTER_TAU_S + dt_s);
             self.level_f += (level - self.level_f) * alpha;
-            let target = self.target_samples as f32 / CHANNELS as f32;
+            let target = self.target_samples as f32 / FRAME_CH as f32;
             self.slip_acc = (self.slip_acc + (self.level_f - target) * dt_s * DRIFT_GAIN).clamp(-2.0, 2.0);
         }
         let mut n = 0usize;
         let mut dry = false;
-        while n < total {
+        while n + FRAME_CH <= total {
             if self.slip.is_none()
                 && self.since_slip >= SLIP_MIN_GAP
                 && self.slip_acc.abs() >= 1.0
@@ -212,12 +231,12 @@ impl Playout {
                 self.slips += 1;
                 self.since_slip = 0;
             }
-            let value = match self.slip {
+            let frame: [i16; FRAME_CH] = match self.slip {
                 Some(Slip::Drop { step }) => {
                     let step = step + 1;
                     let cur = match self.la.take() {
                         Some(v) => v,
-                        None => match self.queue.pop_front() {
+                        None => match self.pop_frame() {
                             Some(v) => v,
                             None => {
                                 dry = true;
@@ -225,41 +244,44 @@ impl Playout {
                             }
                         },
                     };
-                    match self.queue.pop_front() {
-                        Some(nxt) => {
-                            let v = Self::blend(cur, nxt, step);
-                            self.la = (step < SLIP_LEN).then_some(nxt);
-                            self.slip = (step < SLIP_LEN).then_some(Slip::Drop { step });
-                            v
-                        }
+                    let nxt = match self.pop_frame() {
+                        Some(v) => v,
                         None => {
                             dry = true;
                             break;
                         }
+                    };
+                    let mut out_frame = [0i16; FRAME_CH];
+                    for ch in 0..FRAME_CH {
+                        out_frame[ch] = Self::blend(cur[ch], nxt[ch], step);
                     }
+                    self.la = (step < SLIP_LEN).then_some(nxt);
+                    self.slip = (step < SLIP_LEN).then_some(Slip::Drop { step });
+                    out_frame
                 }
                 Some(Slip::Dup { step }) => {
                     let step = step + 1;
                     if step < SLIP_LEN {
-                        match self.queue.pop_front() {
-                            Some(cur) => {
-                                let v = Self::blend(self.last_out, cur, step);
-                                self.last_out = cur;
-                                self.slip = Some(Slip::Dup { step });
-                                v
-                            }
+                        let cur = match self.pop_frame() {
+                            Some(v) => v,
                             None => {
                                 dry = true;
                                 break;
                             }
+                        };
+                        let mut out_frame = [0i16; FRAME_CH];
+                        for ch in 0..FRAME_CH {
+                            out_frame[ch] = Self::blend(self.last_frame[ch], cur[ch], step);
                         }
+                        self.slip = Some(Slip::Dup { step });
+                        out_frame
                     } else {
-                        // Final step repeats the previous sample without consuming one.
+                        // Final step repeats the previous frame without consuming one.
                         self.slip = None;
-                        self.last_out
+                        self.last_frame
                     }
                 }
-                None => match self.queue.pop_front() {
+                None => match self.pop_frame() {
                     Some(v) => v,
                     None => {
                         dry = true;
@@ -267,10 +289,13 @@ impl Playout {
                     }
                 },
             };
-            out[n] = value;
-            self.last_out = value;
-            n += 1;
+            out[n..n + FRAME_CH].copy_from_slice(&frame);
+            self.last_frame = frame;
+            n += FRAME_CH;
             self.since_slip = self.since_slip.saturating_add(1);
+        }
+        if n < total {
+            out[n..].fill(0);
         }
         if dry {
             // Fade the tail of what was played into silence instead of jumping
@@ -574,6 +599,9 @@ fn connect_and_run(
         st.frames_received = 0;
         st.frames_decoded = 0;
         st.bytes_received = 0;
+        st.last_arrival = None;
+        st.max_arrival_gap_ms = 0;
+        st.late_frames = 0;
         st.last_error = None;
     }
 
@@ -1019,6 +1047,42 @@ mod tests {
         let natural = (20000.0 * (std::f64::consts::TAU / 48.0).sin()) as i32;
         assert!(max_delta < natural * 3 / 2, "max step {max_delta} vs natural {natural}");
         assert!(p.stats().slips > 0);
+    }
+
+    #[test]
+    fn slips_keep_left_and_right_channels_aligned() {
+        // Constant L/R tone: slipping by an odd number of interleaved samples
+        // instead of whole stereo frames would swap the channels.
+        let mut p = Playout::new(DEFAULT_BUFFER_MS_FOR_TEST);
+        let mut frame = vec![0i16; FRAME_I16_SAMPLES];
+        for pair in frame.chunks_exact_mut(2) {
+            pair[0] = 1000;
+            pair[1] = -1000;
+        }
+        let mut out = vec![0i16; FRAME_I16_SAMPLES];
+        let mut acc = 0.0f64;
+        let mut checked = 0u32;
+        for t in 0..(60.0 / TICK_S) as usize {
+            acc += 1.0 + 1000.0 / 1e6;
+            while acc >= 1.0 {
+                acc -= 1.0;
+                p.push(frame.clone());
+            }
+            p.render(&mut out);
+            if t > 5 && p.started {
+                for (i, pair) in out.chunks_exact(2).enumerate() {
+                    assert_eq!(
+                        pair,
+                        [1000, -1000],
+                        "channels swapped/attenuated at tick {t}, frame {i}"
+                    );
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 100, "rendered only {checked} frames");
+        assert!(p.stats().slips > 0, "expected drift slips");
+        assert_eq!(p.stats().underruns, 0);
     }
 
     #[test]
