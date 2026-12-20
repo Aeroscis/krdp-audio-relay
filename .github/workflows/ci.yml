@@ -3,9 +3,14 @@ name: CI
 on:
   push:
     branches: [develop, main]
+    tags: ['v*']
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
@@ -47,6 +52,15 @@ jobs:
       - name: Build .deb package
         run: ./contrib/build-deb.sh --skip-build
 
+      - name: Smoke-test .deb install
+        run: |
+          sudo apt-get install -y --no-install-recommends ./dist/*.deb
+          krdp-audio-relay-recv --help >/dev/null
+          krdp-audio-relayd --help >/dev/null
+          test -x /usr/bin/krdp-audio-relay-send-gui
+          test -f /usr/lib/systemd/user/krdp-audio-relayd.service
+          test -f /etc/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf
+
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
         with:
@@ -80,3 +94,55 @@ jobs:
           path: |
             ui-recv/target/release/krdp-audio-relay-recv-gui.exe
             target/release/krdp-audio-relay-recv.exe
+
+  release:
+    name: GitHub Release (tags)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Linux .deb
+        uses: actions/download-artifact@v4
+        with:
+          name: krdp-audio-relay-linux-deb
+          path: dist
+
+      - name: Download Windows binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: krdp-audio-relay-windows
+          path: win
+
+      - name: Package Windows zip
+        run: zip -j "dist/krdp-audio-relay_${GITHUB_REF_NAME}_windows-x64.zip" win/*.exe
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          python3 - <<'PY' > release-notes.md
+          import os
+          import re
+
+          tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"^## \[{re.escape(tag)}\].*?(?=^## \[|\Z)", text, re.M | re.S)
+          if not m:
+              m = re.search(r"^## \[Unreleased\].*?(?=^## \[|\Z)", text, re.M | re.S)
+          print(m.group(0).strip() if m else "See CHANGELOG.md.")
+          PY
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "KRdp Audio Relay $TAG" \
+              --notes-file release-notes.md
+          fi

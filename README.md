@@ -49,7 +49,7 @@ Español、한국어 8 种；未手动选择过时启动按系统 locale 自动�
 ## 目录
 
 ```
-.github/workflows/ci.yml         GitHub Actions CI（Linux 测试/GUI 构建/.deb + Windows 构建）
+.github/workflows/ci.yml         GitHub Actions CI（Linux 测试/GUI 构建/.deb 冒烟 + Windows 构建；v* tag 自动建 GitHub Release）
 CHANGELOG.md                        版本变更记录（Keep a Changelog 格式）
 Cargo.toml                          Rust workspace（core + CLI）
 crates/krdp-audio-relay-core/             协议、Opus/PCM 编解码、Pulse/CPAL 后端、发送 daemon、接收引擎、IPC
