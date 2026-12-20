@@ -59,6 +59,7 @@ replace the receiver GUI.
 
 ```
 .github/workflows/ci.yml         GitHub Actions CI (Linux tests/GUI builds/.deb + Windows build)
+CHANGELOG.md                        release history (Keep a Changelog format)
 Cargo.toml                          Rust workspace (core + CLI)
 crates/krdp-audio-relay-core/             protocol, Opus/PCM codecs, Pulse/CPAL backends, sender daemon, receiver engine, IPC
 crates/krdp-audio-relay-cli/              krdp-audio-relayd (sender daemon), krdp-audio-relay-recv (headless receiver)
