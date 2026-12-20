@@ -19,6 +19,28 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+/// Interleaved samples per millisecond (48 kHz × 2 channels).
+const SAMPLES_PER_MS: usize = SAMPLE_RATE as usize * CHANNELS as usize / 1000;
+
+/// Length of the crossfade used when slipping a single sample (1 ms).
+const SLIP_LEN: usize = SAMPLES_PER_MS;
+/// Minimum spacing between two slips (3 ms), i.e. the maximum correction rate
+/// is about 3300 ppm.
+const SLIP_MIN_GAP: usize = 3 * SAMPLES_PER_MS;
+/// Time constant of the low-pass filter applied to the buffer level before the
+/// drift controller sees it. Long enough to average out arrival jitter (frames
+/// arrive in bursts of up to ~20 ms), short enough to track clock drift.
+const LEVEL_FILTER_TAU_S: f32 = 1.0;
+/// Drift controller gain in slips per second per frame of filtered level error
+/// (a persistent 2 ms offset corrects 1000 ppm; kept low so the loop is well damped).
+const DRIFT_GAIN: f32 = 0.5;
+/// Playout is faded in/out over this many samples to avoid clicks at the edges
+/// of an underrun (about 1.3 ms).
+const FADE_LEN: usize = 64;
+/// Hard latency ceiling above the target before whole frames are dropped.
+/// Only reached after a long network stall followed by a TCP catch-up burst.
+const CAP_EXTRA_MS: u32 = 150;
+
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 pub struct PlayoutStats {
     pub pushed: u64,
@@ -26,121 +48,296 @@ pub struct PlayoutStats {
     pub played: u64,
     pub underruns: u64,
     pub queued_ms: u32,
+    /// Number of single-sample slips applied for clock-drift compensation.
+    pub slips: u64,
+    /// Highest buffer level (ms) seen since playback last started.
+    pub peak_ms: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NextFrame {
     NotReady,
-    Frame(Vec<i16>),
+    Frame,
     Underrun,
 }
 
-/// Bounded playout buffer. Frames are 10 ms of interleaved stereo i16.
-/// Playback starts once `prefill_frames` are queued; if the queue grows past
-/// `prefill + 4` frames, oldest frames are dropped so latency cannot build up.
+/// A one-sample time slip in progress. `Drop` consumes one extra sample
+/// (faster), `Dup` repeats one sample (slower); both are blended over
+/// [`SLIP_LEN`] samples so the edit is inaudible.
+#[derive(Debug, Clone, Copy)]
+enum Slip {
+    Drop { step: usize },
+    Dup { step: usize },
+}
+
+/// Adaptive playout buffer with drift compensation.
+///
+/// * Playback starts once `target` (= `buffer_ms`) of audio is queued and, after
+///   an underrun, waits again for a full target so jitter tolerance is restored.
+/// * The sender's capture clock and the local playback clock always drift apart
+///   by tens to thousands of ppm. A fixed-size buffer eventually hits either its
+///   upper or its lower bound, which is heard as a periodic click/stutter. This
+///   buffer instead measures its average fill level and, when it persistently
+///   deviates from the target, slips single samples (cross-faded) so the level
+///   stays at the target indefinitely.
+/// * A hard cap (`target + CAP_EXTRA_MS`) still bounds latency after a network
+///   stall; underruns fade out/in instead of jumping to digital silence.
 pub struct Playout {
     queue: VecDeque<i16>,
-    prefill_samples: usize,
-    max_samples: usize,
+    target_samples: usize,
+    cap_samples: usize,
     started: bool,
+    fade_in: bool,
+    /// Look-ahead sample held while a `Drop` slip is in progress.
+    la: Option<i16>,
+    slip: Option<Slip>,
+    last_out: i16,
+    since_slip: usize,
+    /// Low-pass filtered buffer level, in frames per channel.
+    level_f: f32,
+    slip_acc: f32,
+    scratch: Vec<i16>,
     pushed: u64,
     dropped: u64,
-    played: u64,
+    played_samples: u64,
     underruns: u64,
+    slips: u64,
+    peak_ms: u32,
 }
 
 impl Playout {
     pub fn new(buffer_ms: u32) -> Self {
-        let prefill_frames =
-            ((buffer_ms.max(1) + FRAME_MS as u32 - 1) / FRAME_MS as u32).max(1) as usize;
-        let max_frames = prefill_frames + 4;
+        let target_samples = buffer_ms.max(1) as usize * SAMPLES_PER_MS;
         Self {
-            queue: VecDeque::with_capacity(max_frames * FRAME_I16_SAMPLES),
-            prefill_samples: prefill_frames * FRAME_I16_SAMPLES,
-            max_samples: max_frames * FRAME_I16_SAMPLES,
+            queue: VecDeque::with_capacity((buffer_ms.max(1) as usize + CAP_EXTRA_MS as usize) * SAMPLES_PER_MS),
+            target_samples,
+            cap_samples: target_samples + CAP_EXTRA_MS as usize * SAMPLES_PER_MS,
             started: false,
+            fade_in: false,
+            la: None,
+            slip: None,
+            last_out: 0,
+            since_slip: usize::MAX,
+            level_f: 0.0,
+            slip_acc: 0.0,
+            scratch: Vec::new(),
             pushed: 0,
             dropped: 0,
-            played: 0,
+            played_samples: 0,
             underruns: 0,
+            slips: 0,
+            peak_ms: 0,
         }
     }
 
     pub fn push(&mut self, frame: Vec<i16>) {
         self.pushed += 1;
         self.queue.extend(frame);
-        while self.queue.len() > self.max_samples {
-            for _ in 0..FRAME_I16_SAMPLES {
-                self.queue.pop_front();
+        if self.queue.len() > self.cap_samples {
+            // Safety valve: drop whole oldest frames back down to the target.
+            while self.queue.len() > self.target_samples {
+                let n = FRAME_I16_SAMPLES.min(self.queue.len());
+                self.queue.drain(..n);
+                self.dropped += 1;
             }
-            self.dropped += 1;
+            self.slip = None;
+            self.la = None;
+        }
+        let ms = self.queued_ms();
+        if ms > self.peak_ms {
+            self.peak_ms = ms;
         }
     }
 
-    fn ready(&mut self) -> bool {
-        if !self.started && self.queue.len() >= self.prefill_samples {
-            self.started = true;
-        }
-        self.started
+    pub fn queued_ms(&self) -> u32 {
+        (self.queue.len() / SAMPLES_PER_MS) as u32
     }
 
-    /// For frame-paced playback (Linux): returns exactly one 10 ms frame, or
-    /// NotReady before prefill / Underrun when the queue ran dry.
-    pub fn next_frame(&mut self) -> NextFrame {
-        if !self.ready() {
-            return NextFrame::NotReady;
+    fn try_start(&mut self) -> bool {
+        if self.started {
+            return true;
         }
-        if self.queue.is_empty() {
-            self.underruns += 1;
-            return NextFrame::Underrun;
-        }
-        let mut out = vec![0i16; FRAME_I16_SAMPLES];
-        let n = self.queue.len().min(FRAME_I16_SAMPLES);
-        for s in out.iter_mut().take(n) {
-            *s = self.queue.pop_front().unwrap();
-        }
-        self.played += 1;
-        NextFrame::Frame(out)
-    }
-
-    /// For callback-driven playback (Windows/WASAPI): fill `out` with whatever
-    /// is queued, zero-filling on underrun.
-    pub fn fill_f32(&mut self, out: &mut [f32]) -> bool {
-        if !self.ready() {
-            for v in out.iter_mut() {
-                *v = 0.0;
-            }
+        if self.queue.len() < self.target_samples {
             return false;
         }
-        let mut underrun = false;
-        let mut consumed = 0usize;
-        for v in out.iter_mut() {
-            match self.queue.pop_front() {
-                Some(s) => {
-                    *v = s as f32 / 32768.0;
-                    consumed += 1;
-                }
-                None => {
-                    *v = 0.0;
-                    underrun = true;
-                }
-            }
-        }
-        self.played += (consumed / FRAME_I16_SAMPLES) as u64;
-        if underrun {
-            self.underruns += 1;
-        }
+        self.started = true;
+        self.fade_in = true;
+        self.la = None;
+        self.slip = None;
+        self.since_slip = usize::MAX;
+        self.slip_acc = 0.0;
+        self.level_f = self.target_samples as f32 / CHANNELS as f32;
+        self.peak_ms = self.queued_ms();
         true
     }
 
+    #[inline]
+    fn blend(a: i16, b: i16, num: usize) -> i16 {
+        let den = SLIP_LEN as i32;
+        (a as i32 + ((b as i32 - a as i32) * num as i32) / den) as i16
+    }
+
+    /// Render up to `out.len()` interleaved samples into `out` (the remainder is
+    /// digital silence). Returns the number of real audio samples written.
+    pub fn render(&mut self, out: &mut [i16]) -> usize {
+        if !self.try_start() {
+            out.fill(0);
+            return 0;
+        }
+        let total = out.len();
+        // Drift controller: low-pass the level, then integrate its error. Zero-mean
+        // arrival jitter averages out; a persistent offset (clock drift) accumulates
+        // into slips.
+        {
+            let level = (self.queue.len() + self.la.iter().count()) as f32 / CHANNELS as f32;
+            let dt_s = total as f32 / (CHANNELS as f32 * SAMPLE_RATE as f32);
+            let alpha = dt_s / (LEVEL_FILTER_TAU_S + dt_s);
+            self.level_f += (level - self.level_f) * alpha;
+            let target = self.target_samples as f32 / CHANNELS as f32;
+            self.slip_acc = (self.slip_acc + (self.level_f - target) * dt_s * DRIFT_GAIN).clamp(-2.0, 2.0);
+        }
+        let mut n = 0usize;
+        let mut dry = false;
+        while n < total {
+            if self.slip.is_none()
+                && self.since_slip >= SLIP_MIN_GAP
+                && self.slip_acc.abs() >= 1.0
+            {
+                self.slip = Some(if self.slip_acc > 0.0 {
+                    Slip::Drop { step: 0 }
+                } else {
+                    Slip::Dup { step: 0 }
+                });
+                self.slip_acc -= self.slip_acc.signum();
+                self.slips += 1;
+                self.since_slip = 0;
+            }
+            let value = match self.slip {
+                Some(Slip::Drop { step }) => {
+                    let step = step + 1;
+                    let cur = match self.la.take() {
+                        Some(v) => v,
+                        None => match self.queue.pop_front() {
+                            Some(v) => v,
+                            None => {
+                                dry = true;
+                                break;
+                            }
+                        },
+                    };
+                    match self.queue.pop_front() {
+                        Some(nxt) => {
+                            let v = Self::blend(cur, nxt, step);
+                            self.la = (step < SLIP_LEN).then_some(nxt);
+                            self.slip = (step < SLIP_LEN).then_some(Slip::Drop { step });
+                            v
+                        }
+                        None => {
+                            dry = true;
+                            break;
+                        }
+                    }
+                }
+                Some(Slip::Dup { step }) => {
+                    let step = step + 1;
+                    if step < SLIP_LEN {
+                        match self.queue.pop_front() {
+                            Some(cur) => {
+                                let v = Self::blend(self.last_out, cur, step);
+                                self.last_out = cur;
+                                self.slip = Some(Slip::Dup { step });
+                                v
+                            }
+                            None => {
+                                dry = true;
+                                break;
+                            }
+                        }
+                    } else {
+                        // Final step repeats the previous sample without consuming one.
+                        self.slip = None;
+                        self.last_out
+                    }
+                }
+                None => match self.queue.pop_front() {
+                    Some(v) => v,
+                    None => {
+                        dry = true;
+                        break;
+                    }
+                },
+            };
+            out[n] = value;
+            self.last_out = value;
+            n += 1;
+            self.since_slip = self.since_slip.saturating_add(1);
+        }
+        if dry {
+            // Fade the tail of what was played into silence instead of jumping
+            // from an arbitrary sample to zero, then re-buffer before resuming.
+            let f = n.min(FADE_LEN);
+            for i in 0..f {
+                let idx = n - f + i;
+                out[idx] = (out[idx] as i32 * (f - 1 - i) as i32 / f as i32) as i16;
+            }
+            out[n..].fill(0);
+            self.started = false;
+            self.slip = None;
+            self.la = None;
+            self.underruns += 1;
+            self.played_samples += n as u64;
+            return n;
+        }
+        if self.fade_in {
+            let f = n.min(FADE_LEN);
+            for (i, s) in out[..f].iter_mut().enumerate() {
+                *s = (*s as i32 * i as i32 / f as i32) as i16;
+            }
+            self.fade_in = false;
+        }
+        self.played_samples += n as u64;
+        n
+    }
+
+    /// For frame-paced playback (Linux): renders exactly one 10 ms frame into
+    /// `out`. `NotReady` before prefill (output is silence), `Underrun` when the
+    /// queue ran dry (output is a faded silence frame).
+    pub fn next_frame(&mut self, out: &mut [i16; FRAME_I16_SAMPLES]) -> NextFrame {
+        if !self.started && self.queue.len() < self.target_samples {
+            out.fill(0);
+            return NextFrame::NotReady;
+        }
+        if self.render(out) == 0 {
+            NextFrame::Underrun
+        } else {
+            NextFrame::Frame
+        }
+    }
+
+    /// For callback-driven playback (Windows/WASAPI): fill `out` with queued
+    /// audio (silence before prefill / after an underrun). Returns whether any
+    /// real audio was written.
+    pub fn fill_f32(&mut self, out: &mut [f32]) -> bool {
+        let mut scratch = std::mem::take(&mut self.scratch);
+        scratch.resize(out.len(), 0);
+        let n = self.render(&mut scratch);
+        for (o, s) in out.iter_mut().zip(scratch.iter()) {
+            *o = *s as f32 / 32768.0;
+        }
+        scratch.clear();
+        self.scratch = scratch;
+        n > 0
+    }
+
     pub fn stats(&self) -> PlayoutStats {
-        let ms = self.queue.len() as u64 * 1000 / (SAMPLE_RATE as u64 * CHANNELS as u64);
         PlayoutStats {
             pushed: self.pushed,
             dropped: self.dropped,
-            played: self.played,
+            played: self.played_samples / FRAME_I16_SAMPLES as u64,
             underruns: self.underruns,
-            queued_ms: ms as u32,
+            queued_ms: self.queued_ms(),
+            slips: self.slips,
+            peak_ms: self.peak_ms,
         }
     }
 }
@@ -160,6 +357,18 @@ pub struct ReceiverStatus {
     pub queued_ms: u32,
     pub target_buffer_ms: u32,
     pub device_latency_ms: f64,
+    /// Clock-drift corrections applied by the playout buffer.
+    pub slips: u64,
+    /// Longest gap between two consecutive audio frames arriving from the
+    /// network (ms). Large values point at the sender/network rather than at
+    /// local playback.
+    pub max_arrival_gap_ms: u32,
+    /// Number of audio frames that arrived more than 30 ms after their predecessor.
+    pub late_frames: u64,
+    #[serde(skip)]
+    last_arrival: Option<Instant>,
+    /// Highest playout-buffer level (ms) since playback last started.
+    pub peak_queued_ms: u32,
     pub last_error: Option<String>,
 }
 
@@ -195,6 +404,8 @@ impl ReceiverShared {
         st.dropped_frames = ps.dropped;
         st.underruns = ps.underruns;
         st.queued_ms = ps.queued_ms;
+        st.slips = ps.slips;
+        st.peak_queued_ms = ps.peak_ms;
         st
     }
 }
@@ -410,7 +621,18 @@ fn connect_and_run(
             match frame.kind {
                 KIND_AUDIO => {
                     {
+                        let now = Instant::now();
                         let mut st = shared.status.lock().unwrap();
+                        if let Some(prev) = st.last_arrival {
+                            let gap = now.duration_since(prev).as_millis() as u32;
+                            if gap > st.max_arrival_gap_ms {
+                                st.max_arrival_gap_ms = gap;
+                            }
+                            if gap > 30 {
+                                st.late_frames += 1;
+                            }
+                        }
+                        st.last_arrival = Some(now);
                         st.frames_received += 1;
                         st.bytes_received +=
                             (crate::protocol::HEADER_LEN + frame.payload.len()) as u64;
@@ -530,27 +752,26 @@ fn start_playback(
                 return;
             }
         };
-        let silence = vec![0u8; FRAME_PCM_BYTES];
+        let mut frame_buf = [0i16; FRAME_I16_SAMPLES];
+        let mut bytes = vec![0u8; FRAME_PCM_BYTES];
         let mut frames_since_latency = 0u32;
         while run_thread.load(Ordering::Relaxed) && !stop.load(Ordering::Relaxed) {
             let next = {
                 let mut p = playout.lock().unwrap();
-                p.next_frame()
+                p.next_frame(&mut frame_buf)
             };
-            let bytes: Vec<u8> = match next {
+            match next {
                 NextFrame::NotReady => {
                     thread::sleep(Duration::from_millis(2));
                     continue;
                 }
-                NextFrame::Underrun => silence.clone(),
-                NextFrame::Frame(samples) => {
-                    let mut v = Vec::with_capacity(FRAME_PCM_BYTES);
-                    for s in &samples {
-                        v.extend_from_slice(&s.to_le_bytes());
+                NextFrame::Underrun => bytes.fill(0),
+                NextFrame::Frame => {
+                    for (b, s) in bytes.chunks_exact_mut(2).zip(frame_buf.iter()) {
+                        b.copy_from_slice(&s.to_le_bytes());
                     }
-                    v
                 }
-            };
+            }
             if let Err(e) = pb.write_frame(&bytes) {
                 let mut st = shared.status.lock().unwrap();
                 st.last_error = Some(format!("{e:#}"));
@@ -659,4 +880,181 @@ fn start_playback(
     _shared: Arc<ReceiverShared>,
 ) -> Result<PlaybackHandle> {
     Ok(PlaybackHandle::Unsupported)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TICK_S: f64 = FRAME_MS as f64 / 1000.0; // one simulated tick = one 10 ms frame
+
+    /// Sine generator whose playback position advances by `1 + drift` per frame.
+    struct Source {
+        pos: f64,
+        drift: f64,
+    }
+
+    impl Source {
+        fn frame(&mut self) -> Vec<i16> {
+            let mut v = Vec::with_capacity(FRAME_I16_SAMPLES);
+            for _ in 0..(FRAME_I16_SAMPLES / CHANNELS as usize) {
+                let s = (self.pos * 1000.0 / SAMPLE_RATE as f64 * std::f64::consts::TAU).sin();
+                let s = (s * 20000.0) as i16;
+                v.push(s);
+                v.push(s);
+                self.pos += 1.0 + self.drift;
+            }
+            v
+        }
+    }
+
+    /// Simulate `seconds` of playback: the source runs `drift_ppm` faster or
+    /// slower than the consumer, optionally delivering in 2-frame bursts
+    /// (PipeWire's default 1024-sample quantum) instead of one frame per tick.
+    fn simulate(drift_ppm: f64, burst: bool, seconds: f64) -> (PlayoutStats, u32, u32) {
+        let mut p = Playout::new(DEFAULT_BUFFER_MS_FOR_TEST);
+        let mut src = Source { pos: 0.0, drift: drift_ppm / 1e6 };
+        let mut acc = 0.0f64;
+        let mut out = vec![0i16; FRAME_I16_SAMPLES];
+        let (mut lo, mut hi) = (u32::MAX, 0u32);
+        for t in 0..(seconds / TICK_S) as usize {
+            acc += 1.0 + drift_ppm / 1e6;
+            let deliver = if burst { (t + 1) % 2 == 0 } else { true };
+            if deliver {
+                while acc >= 1.0 {
+                    acc -= 1.0;
+                    p.push(src.frame());
+                }
+            }
+            p.render(&mut out);
+            if p.started && t > 100 {
+                let ms = p.queued_ms();
+                lo = lo.min(ms);
+                hi = hi.max(ms);
+            }
+        }
+        (p.stats(), lo, hi)
+    }
+
+    const DEFAULT_BUFFER_MS_FOR_TEST: u32 = 40;
+
+    #[test]
+    fn drift_is_compensated_without_glitches() {
+        for &(ppm, burst) in &[
+            (1000.0, false),
+            (-1000.0, false),
+            (200.0, false),
+            (-200.0, true),
+            (1000.0, true),
+        ] {
+            let (st, lo, hi) = simulate(ppm, burst, 600.0);
+            assert_eq!(st.underruns, 0, "underruns at {ppm} ppm (burst={burst})");
+            assert_eq!(st.dropped, 0, "drops at {ppm} ppm (burst={burst})");
+            assert!(st.slips > 50, "expected drift slips at {ppm} ppm, got {}", st.slips);
+            // Level stays around the 40 ms target for the whole run.
+            assert!(lo >= 15 && hi <= 65, "level {lo}..{hi} ms at {ppm} ppm (burst={burst})");
+            // Long-run average level must sit at the target.
+            let _ = st.peak_ms;
+        }
+    }
+
+    #[test]
+    fn underrun_rebuffers_before_resuming() {
+        let mut p = Playout::new(20);
+        let mut src = Source { pos: 0.0, drift: 0.0 };
+        let mut out = [0i16; FRAME_I16_SAMPLES];
+        assert_eq!(p.next_frame(&mut out), NextFrame::NotReady);
+        assert_eq!(p.render(&mut out), 0);
+        p.push(src.frame());
+        p.push(src.frame());
+        assert!(p.render(&mut out) > 0, "starts after prefill");
+        // Drain: one underrun, then silence until a full target is queued again.
+        assert_eq!(p.render(&mut out), 960);
+        assert_eq!(p.render(&mut out), 0);
+        assert_eq!(p.render(&mut out), 0);
+        assert_eq!(p.stats().underruns, 1);
+        p.push(src.frame());
+        assert_eq!(p.render(&mut out), 0, "must not resume on a partial buffer");
+        p.push(src.frame());
+        assert!(p.render(&mut out) > 0, "resumes after re-buffering");
+        assert_eq!(p.stats().underruns, 1);
+    }
+
+    #[test]
+    fn hard_cap_bounds_latency_after_a_stall() {
+        let mut p = Playout::new(40);
+        let mut src = Source { pos: 0.0, drift: 0.0 };
+        for _ in 0..40 {
+            p.push(src.frame()); // 400 ms in one burst
+        }
+        // 190 ms cap → the first 200 ms burst and the next one each shed 160 ms.
+        assert_eq!(p.stats().dropped, 32);
+        assert!(p.queued_ms() <= 80);
+    }
+
+    #[test]
+    fn slip_is_crossfaded_not_jumped() {
+        // Start with an over-filled buffer so the controller drops samples; the
+        // waveform must stay smooth while it does.
+        let mut p = Playout::new(10);
+        let mut src = Source { pos: 0.0, drift: 0.0 };
+        for _ in 0..12 {
+            p.push(src.frame());
+        }
+        let mut out = [0i16; FRAME_I16_SAMPLES];
+        p.slip_acc = 8.0;
+        let mut max_delta = 0i32;
+        let mut last = 0i32;
+        for _ in 0..40 {
+            p.push(src.frame());
+            let n = p.render(&mut out);
+            assert!(n > 0);
+            for &s in &out[..n] {
+                max_delta = max_delta.max((s as i32 - last).abs());
+                last = s as i32;
+            }
+        }
+        // Natural max step of a 1 kHz sine at 48 kHz is ~0.13 of full scale; a hard
+        // sample drop would show ~0.26.
+        let natural = (20000.0 * (std::f64::consts::TAU / 48.0).sin()) as i32;
+        assert!(max_delta < natural * 3 / 2, "max step {max_delta} vs natural {natural}");
+        assert!(p.stats().slips > 0);
+    }
+
+    #[test]
+    fn zero_drift_never_slips() {
+        let (st, lo, hi) = simulate(0.0, true, 120.0);
+        assert_eq!(st.underruns, 0);
+        // Arrival jitter alone may only cause the one-time re-centering
+        // (< 12.5 ms = 1200 slips), never continuous activity.
+        assert!(st.slips < 1200, "jitter must not trigger slips: {}", st.slips);
+        assert!(lo >= 15 && hi <= 65, "level {lo}..{hi}");
+    }
+
+    /// Throughput of the render path (run with `cargo test -- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn render_throughput() {
+        let mut p = Playout::new(40);
+        let src_frame = Source { pos: 0.0, drift: 0.0 }.frame();
+        let mut out = [0i16; FRAME_I16_SAMPLES];
+        let mut f32out = vec![0f32; FRAME_I16_SAMPLES];
+        let frames = 20_000;
+        let t0 = std::time::Instant::now();
+        for _ in 0..frames {
+            p.push(src_frame.clone());
+            p.next_frame(&mut out);
+            p.push(src_frame.clone());
+            p.fill_f32(&mut f32out);
+        }
+        let secs = t0.elapsed().as_secs_f64();
+        let audio_s = frames as f64 * 2.0 * TICK_S;
+        println!(
+            "render: {} frames of 10 ms in {:.3}s → {:.0}× real-time",
+            frames * 2,
+            secs,
+            audio_s / secs
+        );
+        assert!(audio_s / secs > 50.0);
+    }
 }

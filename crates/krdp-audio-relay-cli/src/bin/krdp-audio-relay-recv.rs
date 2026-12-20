@@ -37,7 +37,7 @@ struct Args {
 fn print_status(prefix: &str, s: &krdp_audio_relay_core::ReceiverStatus) {
     let est = s.queued_ms as f64 + s.device_latency_ms;
     println!(
-        "{prefix} connected={} server={} output={} codec={} recv={} decoded={} played={} dropped={} underruns={} queue={}ms dev_latency={:.1}ms est_playout_latency={:.1}ms last_error={:?}",
+        "{prefix} connected={} server={} output={} codec={} recv={} decoded={} played={} dropped={} underruns={} slips={} queue={}ms peak={}ms max_gap={}ms late={} dev_latency={:.1}ms est_playout_latency={:.1}ms last_error={:?}",
         s.connected,
         s.server,
         s.output,
@@ -47,7 +47,11 @@ fn print_status(prefix: &str, s: &krdp_audio_relay_core::ReceiverStatus) {
         s.played_frames,
         s.dropped_frames,
         s.underruns,
+        s.slips,
         s.queued_ms,
+        s.peak_queued_ms,
+        s.max_arrival_gap_ms,
+        s.late_frames,
         s.device_latency_ms,
         est,
         s.last_error
