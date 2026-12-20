@@ -227,9 +227,11 @@ fn settings_button(
 ) -> impl IntoElement {
     view()
         .flex_shrink_0()
+        .flex_row()
+        .items_center()
         .justify_center()
         .w(px(34.0))
-        .min_h(px(30.0))
+        .h(px(30.0))
         .rounded(px(4.0))
         .bg(rgb(0x2a2a33))
         .active(|s| s.opacity(0.7))
