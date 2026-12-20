@@ -118,7 +118,11 @@ jobs:
           path: win
 
       - name: Package Windows zip
-        run: zip -j "dist/krdp-audio-relay_${GITHUB_REF_NAME}_windows-x64.zip" win/*.exe
+        run: |
+          # download-artifact preserves the upload paths, so the .exe files live
+          # under nested directories; zip them flat into the release asset.
+          find win -type f -name '*.exe' -exec \
+            zip -j "dist/krdp-audio-relay_${GITHUB_REF_NAME}_windows-x64.zip" {} +
 
       - name: Extract release notes from CHANGELOG.md
         run: |
