@@ -141,8 +141,8 @@ libopus）、`gtk4`（NSH Linux 后端）。当前 Arch 机器上这些都已具
 
 ```bash
 ./contrib/build-deb.sh
-# 产物：dist/krdp-audio-relay_0.1.0_amd64.deb
-sudo apt install ./dist/krdp-audio-relay_0.1.0_amd64.deb   # 或 sudo dpkg -i ...
+# 产物：dist/krdp-audio-relay_0.2.0_amd64.deb
+sudo apt install ./dist/krdp-audio-relay_0.2.0_amd64.deb   # 或 sudo dpkg -i ...
 ```
 
 脚本会先构建 release 模式的 workspace 与两个 NSH GUI，然后按 Debian 包结构组装并打包：
@@ -203,7 +203,7 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
 * **不提供输出设备填写**：声音固定播放到系统默认输出设备（`--output` 只保留在无头 CLI 里供测试/高级用途）。
 * 只显示连接状态与延迟（播放缓冲 + 输出设备延迟，每 1 s 刷新）；不显示帧数、字节数、队列等内部计数。
 * 右上角是**设置齿轮**按钮：设置页包含界面语言（中文、English、日本語、Deutsch、Français、Italiano、
-  Español、한국어）、**开机自启（接收端）**开关，以及“关于”信息（软件版本号 `v0.1.0 · 接收端 GUI`、项目地址
+  Español、한국어）、**开机自启（接收端）**开关，以及“关于”信息（软件版本号 `v0.2.0 · 接收端 GUI`、项目地址
   `https://github.com/Aeroscis/krdp-audio-relay`、界面框架、传输协议、许可证 MIT OR Apache-2.0 和功能说明）。
   切换语言立即生效并保存（`ui.json`），窗口标题、界面文字与托盘菜单随之更新。
 * **开机自启（接收端）**：Linux 写入/隐藏 `~/.config/autostart/krdp-audio-relay-recv-gui.desktop`
@@ -217,7 +217,7 @@ pactl load-module module-null-sink sink_name=krdp_audio_relay \
   右上角是**设置齿轮**按钮：设置页包含界面语言（上述 8 种，启动按 locale 自动选择）、
   **开机自启（发送端配置）**（写入/隐藏 `~/.config/autostart/krdp-audio-relay-send-gui.desktop`）、
   **开机自启（发送端 daemon，systemd）**（通过 `systemctl --user enable/disable krdp-audio-relayd.service`
-  管理 systemd 用户服务）以及“关于”信息（版本号 `v0.1.0 · 发送端配置 GUI`、项目地址、界面框架、
+  管理 systemd 用户服务）以及“关于”信息（版本号 `v0.2.0 · 发送端配置 GUI`、项目地址、界面框架、
   传输协议、许可证 MIT OR Apache-2.0 和功能说明）。
 * 所有可改设置都显示在表单里：采集源、监听地址、监听端口、编码（Combobox：Opus / PCM s16le）、Opus 码率；
   每项旁边有 `?` 悬停 tooltip 说明。

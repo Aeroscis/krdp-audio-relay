@@ -1,6 +1,6 @@
 [package]
 name = "krdp-audio-relay-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Low-latency LAN audio relay for KRdp remote desktop (Opus/PCM over TCP)"

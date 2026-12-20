@@ -13,3 +13,7 @@
 - **Branches**: development goes to `develop`; `main` only receives merges/tags/releases.
   Release flow: verify on `develop` → merge to `main` → tag `vX.Y.Z` on `main` → push `main`
   and the tag.
+
+- **Do not push every small change**: make and test edits locally, batch them, and wait
+  for the user's explicit go-ahead before committing and pushing to the remote (or tagging
+  a release). Pushing on every individual fix is not wanted.

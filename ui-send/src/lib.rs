@@ -45,17 +45,6 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
         .w(px(26.0))
         .h(px(26.0))
         .flex_shrink_0()
-        .flex_row()
-        .rounded_full()
-        .bg(rgb(0x34343f))
-        .items_center()
-        .justify_center()
-        .child(
-            text("?")
-                .text_sm().pt(px(1.0))
-                .text_color(rgb(0xffffff))
-                .whitespace_nowrap(),
-        )
         .tooltip(
             tooltip()
                 .placement(Placement::Top)
@@ -70,6 +59,12 @@ fn help_tip(lang: Signal<String>, zh: &'static str, en: &'static str) -> impl In
                         .text_color(rgb(0xe6e6ea))
                         .whitespace_normal(),
                 ),
+        )
+        .child(
+            image(krdp_audio_relay_core::HELP_ICON)
+                .w(px(26.0))
+                .h(px(26.0))
+                .accessibility_elements_hidden(true),
         )
 }
 
@@ -548,15 +543,7 @@ fn settings_page(
                             .whitespace_normal(),
                         )),
                 )
-                .child(view().w_full().flex_1())
-                .child(
-                    view()
-                        .w_full()
-                        .flex_shrink_0()
-                        .flex_row()
-                        .justify_end()
-                        .child(btn(lang, "关闭", "Close", true, close)),
-                ),
+                .child(view().w_full().flex_1()),
         )
 }
 
@@ -1359,8 +1346,8 @@ pub fn App() -> impl IntoElement {
                         text(move || {
                             tr(
                                 lang.get().as_str(),
-                                "提示：把要转发的声音路由到虚拟输出设备「KRdp Audio Relay (Remote)」；带 ? 项可悬停看说明。",
-                                "Tip: route audio to \"KRdp Audio Relay (Remote)\". Hover ? for setting help.",
+                                "提示：把声音路由到「KRdp Audio Relay (Remote)」；悬停问号图标可看设置说明。",
+                                "Tip: route audio to \"KRdp Audio Relay (Remote)\". Hover the help icon for details.",
                             )
                         })
                         .text_sm().pt(px(1.0))

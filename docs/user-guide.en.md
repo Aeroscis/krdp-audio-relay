@@ -32,7 +32,7 @@ user service, desktop entries, autostart entries and icons, and enables `krdp-au
 
 ```bash
 ./contrib/build-deb.sh
-sudo apt install ./dist/krdp-audio-relay_0.1.0_amd64.deb   # or: sudo dpkg -i ...
+sudo apt install ./dist/krdp-audio-relay_0.2.0_amd64.deb   # or: sudo dpkg -i ...
 ```
 
 Installs `/usr/bin/` binaries, `/usr/lib/systemd/user/krdp-audio-relayd.service`,

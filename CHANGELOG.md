@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### 中文
 
 #### 新增
@@ -16,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **开机自启（发送端）**：发送端配置 GUI 支持配置 GUI 自身的开机自启，以及通过 `systemctl --user enable/disable krdp-audio-relayd.service` 管理发送端 daemon 的 systemd 用户服务自启。
 - 补充完整文档：`docs/user-guide.md` / `docs/user-guide.en.md`（安装、使用、设置页、配置项、CLI、故障排查）与 `docs/development.md` / `docs/development.en.md`（架构、协议、缓冲算法、测试/性能、打包、CI、发版），README 增加文档入口。
 
+#### 修复
+
+- 设置齿轮图标在按钮内垂直/水平居中。
+- 帮助问号徽章改用内嵌 PNG 图像绘制，避免 NSH 顶部裁剪问号字形；主界面底部说明文字移除字面 `?` 并缩短文案、避免不自然换行。
+- 设置页移除重复的底部“关闭”按钮，只保留右上角“返回”。
+
 ### English
 
 #### Added
@@ -24,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Launch receiver at login**: manages `~/.config/autostart/krdp-audio-relay-recv-gui.desktop` on Linux (`Hidden=true` overrides a system-wide autostart entry) and the `KrdpAudioRelayReceiver` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` on Windows.
 - **Launch sender at login**: the sender config GUI can toggle its own autostart and manage the sender daemon's systemd user service autostart via `systemctl --user enable/disable krdp-audio-relayd.service`.
 - Full documentation: `docs/user-guide.md` / `docs/user-guide.en.md` (installation, usage, settings page, configuration, CLI, troubleshooting) and `docs/development.md` / `docs/development.en.md` (architecture, protocol, playout algorithm, tests/benchmarks, packaging, CI, release flow), linked from the READMEs.
+
+#### Fixed
+
+- Center the settings gear icon vertically and horizontally inside its button.
+- Draw the help `?` badge as an embedded PNG image so NSH no longer clips the top of the glyph; remove the literal `?` from the main-window footer tip, shorten it and avoid awkward line wrapping.
+- Remove the redundant bottom Close button from the settings page, keeping only the top-right Back button.
 
 ## [0.1.0] - 2026-12-20
 

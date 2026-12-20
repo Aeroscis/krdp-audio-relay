@@ -152,8 +152,8 @@ the next login on).
 
 ```bash
 ./contrib/build-deb.sh
-# output: dist/krdp-audio-relay_0.1.0_amd64.deb
-sudo apt install ./dist/krdp-audio-relay_0.1.0_amd64.deb   # or sudo dpkg -i ...
+# output: dist/krdp-audio-relay_0.2.0_amd64.deb
+sudo apt install ./dist/krdp-audio-relay_0.2.0_amd64.deb   # or sudo dpkg -i ...
 ```
 
 The script builds the workspace and both NSH GUIs in release mode, then assembles a Debian package:
@@ -221,7 +221,7 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   no frame counts, byte counts, queue or other internal counters.
 * The top-right **gear button** opens the Settings page, which contains the UI language (中文, English, 日本語,
   Deutsch, Français, Italiano, Español, 한국어), the **Launch receiver at login** toggle, and the About information
-  (software version `v0.1.0 · Receiver GUI`, project URL `https://github.com/Aeroscis/krdp-audio-relay`, UI
+  (software version `v0.2.0 · Receiver GUI`, project URL `https://github.com/Aeroscis/krdp-audio-relay`, UI
   framework, transport protocol, license MIT OR Apache-2.0 and description). Changing the language applies and
   saves (`ui.json`) immediately; the window title, UI text and tray menu update accordingly.
 * **Launch at login (receiver)**: on Linux it writes/hides `~/.config/autostart/krdp-audio-relay-recv-gui.desktop`
@@ -238,7 +238,7 @@ see `crates/krdp-audio-relay-core/src/config.rs`).
   UI language (the same eight languages, auto-selected from locale at startup), **Launch sender config at login**
   (writes/hides `~/.config/autostart/krdp-audio-relay-send-gui.desktop`), **Start sender daemon at login (systemd)**
   (managed with `systemctl --user enable/disable krdp-audio-relayd.service`) and the About information (version
-  `v0.1.0 · Sender config GUI`, project URL, UI framework, transport protocol, license MIT OR Apache-2.0 and description).
+  `v0.2.0 · Sender config GUI`, project URL, UI framework, transport protocol, license MIT OR Apache-2.0 and description).
 * All editable settings are shown: capture source, listen address, listen port, codec (Combobox:
   Opus / PCM s16le) and Opus bitrate; each label has a `?` hover tooltip.
 * **Start / stop sender button**: shows "启动发送端 / Start sender" while the daemon is not running;

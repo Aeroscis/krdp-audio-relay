@@ -30,7 +30,7 @@ KRdp Audio Relay 提供一个独立的局域网音频通道：Linux 发送端采
 
 ```bash
 ./contrib/build-deb.sh
-sudo apt install ./dist/krdp-audio-relay_0.1.0_amd64.deb   # 或 sudo dpkg -i ...
+sudo apt install ./dist/krdp-audio-relay_0.2.0_amd64.deb   # 或 sudo dpkg -i ...
 ```
 
 安装内容：`/usr/bin/` 四个二进制、`/usr/lib/systemd/user/krdp-audio-relayd.service`、

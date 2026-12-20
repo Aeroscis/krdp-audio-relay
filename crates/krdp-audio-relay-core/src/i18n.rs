@@ -232,14 +232,14 @@ const TRANSLATIONS: &[(&str, [&str; 6])] = &[
         ],
     ),
     (
-        "Tip: route audio to \"KRdp Audio Relay (Remote)\". Hover ? for setting help.",
+        "Tip: route audio to \"KRdp Audio Relay (Remote)\". Hover the help icon for details.",
         [
-            "ヒント：転送する音声を仮想出力デバイス「KRdp Audio Relay (Remote)」へルーティングしてください。? にカーソルを合わせると説明が表示されます。",
-            "Tipp: Audio an das virtuelle Ausgabegerät „KRdp Audio Relay (Remote)“ leiten. Für Hilfe zu einer Einstellung mit der Maus über ? fahren.",
-            "Astuce : routez l’audio à transférer vers le périphérique de sortie virtuel « KRdp Audio Relay (Remote) ». Survolez ? pour l’aide d’un réglage.",
-            "Suggerimento: instrada l’audio da inoltrare al dispositivo di output virtuale \"KRdp Audio Relay (Remote)\". Passa su ? per la guida di un’impostazione.",
-            "Consejo: enruta el audio que quieras reenviar al dispositivo de salida virtual \"KRdp Audio Relay (Remote)\". Pasa el cursor por ? para ver la ayuda.",
-            "팁: 전달할 오디오를 가상 출력 장치 \"KRdp Audio Relay (Remote)\"로 라우팅하세요. ? 위에 마우스를 올리면 설정 설명을 볼 수 있습니다.",
+            "ヒント：音声を「KRdp Audio Relay (Remote)」へルーティングしてください。ヘルプアイコンにカーソルを合わせると設定の説明が表示されます。",
+            "Tipp: Audio an „KRdp Audio Relay (Remote)“ leiten. Für die Hilfe zu einer Einstellung mit der Maus über das Hilfe-Symbol fahren.",
+            "Astuce : routez l’audio vers « KRdp Audio Relay (Remote) ». Survolez l’icône d’aide pour l’aide d’un réglage.",
+            "Suggerimento: instrada l’audio su \"KRdp Audio Relay (Remote)\". Passa sul simbolo di aiuto per la guida delle impostazioni.",
+            "Consejo: enruta el audio a \"KRdp Audio Relay (Remote)\". Pasa el cursor por el icono de ayuda para ver la ayuda de cada ajuste.",
+            "팁: 오디오를 \"KRdp Audio Relay (Remote)\"로 라우팅하세요. 도움말 아이콘 위에 마우스를 올리면 설정 설명을 볼 수 있습니다.",
         ],
     ),
     (

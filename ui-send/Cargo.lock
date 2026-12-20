@@ -1576,7 +1576,7 @@ dependencies = [
 
 [[package]]
 name = "krdp-audio-relay-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "cpal",
@@ -1590,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "krdp-audio-relay-send-gui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "env_logger",
  "krdp-audio-relay-core",
