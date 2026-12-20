@@ -10,13 +10,13 @@ import subprocess
 import sys
 import urllib.parse
 
-BIND = os.environ.get("AUDIO_BIND", "192.168.1.100")
+BIND = os.environ.get("AUDIO_BIND", "127.0.0.1")
 PORT = int(os.environ.get("AUDIO_PORT", "8765"))
 TOKEN = os.environ.get("AUDIO_TOKEN", "")
 if not TOKEN:
     sys.exit("AUDIO_TOKEN is required")
 
-RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "/run/user/1000")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 PULSE_SERVER = os.environ.get("PULSE_SERVER", f"unix:{RUNTIME}/pulse/native")
 ENV = dict(os.environ)
 ENV["XDG_RUNTIME_DIR"] = RUNTIME
@@ -69,7 +69,7 @@ PAGE = """<!doctype html>
 </style></head>
 <body><div class="box">
 <h2>远程机器声音</h2>
-<p>这是 192.168.1.100 上正在播放的声音（实时流）。</p>
+<p>这是远程机器上正在播放的声音（实时流）。</p>
 <audio controls autoplay preload="none" src="__BASE__/stream.ogg"></audio>
 <p><small>如果没有自动播放，点一下播放按钮。备选：
 <a href="__BASE__/stream.mp3">MP3 流</a> ·
