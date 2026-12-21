@@ -18,6 +18,10 @@
 
 # Packaging output
 /dist
+/contrib/arch/src
+/contrib/arch/pkg
+/contrib/arch/*.pkg.tar.*
+/contrib/arch/*.deb
 
 # Agent workspace state
 /.workbuddy

@@ -88,6 +88,13 @@ cargo test -p krdp-audio-relay-core --release --lib render_throughput -- --ignor
   systemd user unit, PipeWire drop-in, desktop/autostart entries, icons, docs and licenses. It uses
   `dpkg-deb` when available and falls back to a `tar + python3` ar archive otherwise. Supports
   `--skip-build` and `DEB_ARCH=`.
+* **Arch Linux**: `contrib/arch/PKGBUILD` repackages the release `.deb` as `krdp-audio-relay-bin` (x86_64;
+  `-bin` marks a repackage of prebuilt binaries) with Arch dependency names, licenses under
+  `/usr/share/licenses/krdp-audio-relay-bin/`, `backup` entries for config files, and a
+  `krdp-audio-relay-bin.install` scriptlet that runs
+  `systemctl --global enable krdp-audio-relayd.service` on install and disables it on pre-remove; the
+  release binaries are already stripped, so it sets `!strip !debug`. Install with `makepkg -si`, remove
+  with `sudo pacman -R krdp-audio-relay-bin`.
 * **Windows**: `contrib/build-windows.bat` builds the workspace and receiver GUI; releases ship a portable
   zip and an Inno Setup installer (`contrib/windows/installer.iss`).
 * Autostart paths: Linux `~/.config/autostart/*.desktop` (disabled via `Hidden=true`); Windows

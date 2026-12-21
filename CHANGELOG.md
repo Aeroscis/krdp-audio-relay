@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 中文
+
+#### 新增
+
+- Arch Linux 打包：新增 `contrib/arch/PKGBUILD` 与 `krdp-audio-relay-bin.install`，将 GitHub Release 的
+  `.deb` 重新打包为 pacman 管理的 `krdp-audio-relay-bin` 包（`-bin` 表示二进制重打包；依赖改为 Arch 包名、许可证按 Arch 规范放置、
+  自动启用 `krdp-audio-relayd.service`）；README 与用户/开发文档补充 Arch 安装及从 `install-linux.sh`
+  用户级安装迁移的说明。
+
+### English
+
+#### Added
+
+- Arch Linux packaging: add `contrib/arch/PKGBUILD` and `krdp-audio-relay-bin.install`, repackaging the GitHub
+  Release `.deb` into a pacman-managed `krdp-audio-relay-bin` package (`-bin` marks prebuilt binaries; Arch dependency names, licenses in the
+  Arch location, daemon service enabled automatically); document Arch installation and migration from the
+  per-user `install-linux.sh` setup in the README and the user/development guides.
+
 ## [0.2.0] - 2026-12-20
 
 ### 中文

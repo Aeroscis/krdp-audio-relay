@@ -1,0 +1,12 @@
+post_install() {
+    # Match the Debian package: enable the sender daemon for all users
+    # (new login sessions pick it up; current session needs the commands below).
+    systemctl --global enable krdp-audio-relayd.service >/dev/null 2>&1 || true
+    echo ":: KRdp Audio Relay sender daemon is enabled for user sessions."
+    echo "   Current session: systemctl --user daemon-reload && systemctl --user enable --now krdp-audio-relayd.service"
+    echo "   Restart PipeWire (or log out and back in) to load the krdp_audio_relay virtual sink."
+}
+
+pre_remove() {
+    systemctl --global disable krdp-audio-relayd.service >/dev/null 2>&1 || true
+}

@@ -37,6 +37,22 @@ sudo apt install ./dist/krdp-audio-relay_0.2.0_amd64.deb   # 或 sudo dpkg -i ..
 `/etc/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`、桌面入口、`/etc/xdg/autostart/` 自启动项、
 图标和文档。卸载：`sudo apt remove krdp-audio-relay`。
 
+### Linux（Arch，PKGBUILD 系统级安装）
+
+```bash
+cd contrib/arch
+makepkg -si
+```
+
+PKGBUILD 复用 GitHub Release 的 `.deb` 并重新打包为 `krdp-audio-relay-bin`（x86_64，`-bin` 表示二进制
+重打包），由 pacman 管理文件与卸载（`sudo pacman -R krdp-audio-relay-bin`）；安装时自动
+`systemctl --global enable krdp-audio-relayd.service`。
+当前会话执行 `systemctl --user daemon-reload && systemctl --user enable --now krdp-audio-relayd.service`，
+然后重启 PipeWire 或重新登录。若之前用过 `install-linux.sh`，先删除 `~/.local/bin/krdp-audio-relay*`、
+`~/.config/systemd/user/krdp-audio-relayd.service`、`~/.config/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`、
+`~/.config/autostart/krdp-audio-relay-*.desktop` 与 `~/.local/share/applications/org.aeroscis.krdpaudio.*`
+及对应图标。GitHub 下载困难时把 Release `.deb` 放到 `contrib/arch/` 即可离线复用（仍校验 sha256）。
+
 ### Windows（仅接收端）
 
 GitHub Releases 每个版本提供两种包：
@@ -54,13 +70,13 @@ contrib\build-windows.bat
 ## 3. 首次配置（Linux 发送端）
 
 1. 确认虚拟 sink `krdp_audio_relay` 存在（显示名 “KRdp Audio Relay (Remote)”）：
-   安装脚本 / `.deb` 会提供 PipeWire drop-in；重启 PipeWire 或重新登录后生效。
+   安装脚本 / `.deb` / Arch 包会提供 PipeWire drop-in；重启 PipeWire 或重新登录后生效。
    临时加载：
    ```bash
    pactl load-module module-null-sink sink_name=krdp_audio_relay \
      sink_properties="device.description=KRdp_Audio_Relay_(Remote)"
    ```
-2. 启动发送端 daemon（打包 / 安装脚本会启用 systemd 用户服务）：
+2. 启动发送端 daemon（打包 / 安装脚本 / Arch 包会启用 systemd 用户服务）：
    ```bash
    systemctl --user enable --now krdp-audio-relayd.service
    # 或直接运行：./target/release/krdp-audio-relayd
@@ -100,7 +116,7 @@ krdp-audio-relay-recv --host 192.168.1.100 --port 47800 --buffer-ms 40
     `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `KrdpAudioRelayReceiver`。
   * 发送端配置 GUI：写入/隐藏 `~/.config/autostart/krdp-audio-relay-send-gui.desktop`。
   * 发送端 daemon：通过 `systemctl --user enable/disable krdp-audio-relayd.service` 启用/移除 systemd
-    用户服务自启；开发环境下若未安装服务文件，需先安装单元（`contrib/install-linux.sh` 或 `.deb`）。
+    用户服务自启；开发环境下若未安装服务文件，需先安装单元（`contrib/install-linux.sh`、`.deb` 或 Arch 包）。
 
 设置页返回主界面用“返回/关闭”按钮，设置项均带 `?` 悬停说明。
 

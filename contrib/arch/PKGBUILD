@@ -1,0 +1,75 @@
+# Maintainer: Aeroscis <42913277+Aeroscis@users.noreply.github.com>
+#
+# Arch Linux binary package for KRdp Audio Relay. It repackages the release
+# .deb published on GitHub Releases (the same binaries) so that installation,
+# upgrades and removal are tracked by pacman. The -bin suffix follows the
+# Arch/AUR convention for packages built from prebuilt release artifacts.
+#
+# Build and install from this directory:
+#   makepkg -si
+#
+# If GitHub is unreachable, place the release .deb next to this PKGBUILD
+# (same filename) before running makepkg; its sha256sum is still verified.
+
+pkgname=krdp-audio-relay-bin
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Low-latency LAN audio relay for KRdp remote desktop"
+arch=('x86_64')
+url="https://github.com/Aeroscis/krdp-audio-relay"
+license=('MIT' 'Apache-2.0')
+provides=('krdp-audio-relay')
+conflicts=('krdp-audio-relay')
+depends=(
+    'cairo'
+    'fontconfig'
+    'glib2'
+    'glibc'
+    'graphene'
+    'gtk4'
+    'harfbuzz'
+    'libgcc'
+    'libpulse'
+    'pango'
+    'systemd'
+)
+optdepends=(
+    'pipewire: recommended audio server (reads the installed virtual-sink drop-in)'
+    'pipewire-pulse: PulseAudio compatibility layer for PipeWire'
+    'pulseaudio: alternative PulseAudio-compatible server'
+)
+makedepends=('libarchive')
+backup=(
+    'etc/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf'
+    'etc/xdg/autostart/krdp-audio-relay-recv-gui.desktop'
+    'etc/xdg/autostart/krdp-audio-relay-send-gui.desktop'
+)
+install="${pkgname}.install"
+source=("krdp-audio-relay_${pkgver}_amd64.deb::https://github.com/Aeroscis/krdp-audio-relay/releases/download/v${pkgver}/krdp-audio-relay_${pkgver}_amd64.deb")
+sha256sums=('28096c034fbded4433dbe87d649e47f15370e900497fcccde9cd42c47dd1c690')
+
+# The release binaries are already stripped (Cargo.toml release profile) and
+# are repackaged verbatim, so do not strip again or split debug symbols.
+options=('!strip' '!debug')
+
+package() {
+    local _deb="${srcdir}/krdp-audio-relay_${pkgver}_amd64.deb"
+    local _tmp
+    _tmp="$(mktemp -d)"
+
+    # .deb is an ar archive containing data.tar.zst; bsdtar handles both.
+    bsdtar -xf "${_deb}" -C "${_tmp}" data.tar.zst
+    install -d "${pkgdir}"
+    bsdtar -xf "${_tmp}/data.tar.zst" -C "${pkgdir}"
+    rm -rf "${_tmp}"
+
+    # Follow Arch conventions for docs/licenses and drop Debian metadata.
+    mv "${pkgdir}/usr/share/doc/krdp-audio-relay" \
+        "${pkgdir}/usr/share/doc/${pkgname}"
+    install -d "${pkgdir}/usr/share/licenses/${pkgname}"
+    mv "${pkgdir}/usr/share/doc/${pkgname}/LICENSE-MIT" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
+    mv "${pkgdir}/usr/share/doc/${pkgname}/LICENSE-APACHE" \
+        "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-APACHE"
+    rm -f "${pkgdir}/usr/share/doc/${pkgname}/copyright"
+}

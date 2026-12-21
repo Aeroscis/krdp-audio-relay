@@ -64,6 +64,7 @@ contrib/applications/              两个 GUI 的 .desktop 入口（图标/窗�
 contrib/icons/                     发送端/接收端 PNG + SVG 图标
 contrib/install-linux.sh            Linux 用户级一键安装脚本
 contrib/build-deb.sh                Debian/Ubuntu .deb 打包脚本（模板在 contrib/debian/，输出到 dist/）
+contrib/arch/PKGBUILD               Arch Linux 二进制包打包脚本（krdp-audio-relay-bin，复用 Release .deb）
 contrib/build-windows.bat           Windows 接收端 GUI 构建脚本（release）
 contrib/windows/installer.iss       Windows 安装包（Inno Setup）脚本
 LICENSE-MIT / LICENSE-APACHE        许可证文本（MIT OR Apache-2.0）
@@ -158,8 +159,35 @@ Debian/Ubuntu 上直接用它打包，在没有 `dpkg-deb` 的发行版（例如
 * `/usr/share/doc/krdp-audio-relay/`：中英文 README、copyright、`LICENSE-MIT`、`LICENSE-APACHE`
 
 依赖：`libc6, libpulse0, libgtk-4-1`；推荐 `pipewire, pipewire-pulse | pulseaudio, systemd`。
-卸载：`sudo apt remove krdp-audio-relay`。Arch 等非 Debian 用户继续用上面的 `install-linux.sh`
-用户级安装即可。
+卸载：`sudo apt remove krdp-audio-relay`。Arch 用户用下一节的 PKGBUILD；其他非 Debian 发行版可继续
+用上面的 `install-linux.sh` 用户级安装。
+
+### Arch Linux（PKGBUILD，pacman 系统级安装）
+
+```bash
+cd contrib/arch
+makepkg -si                       # 自动下载对应版本 Release .deb 并构建/安装
+```
+
+`contrib/arch/PKGBUILD` 把 GitHub Release 的 `krdp-audio-relay_<version>_amd64.deb` 解包并以 Arch 包
+`krdp-audio-relay-bin`（x86_64，`-bin` 表示二进制重打包）重新打包，由 pacman 记录文件、依赖与卸载
+（`sudo pacman -R krdp-audio-relay-bin`）。
+安装脚本会执行 `systemctl --global enable krdp-audio-relayd.service`（与 `.deb` 的 postinst 一致）；
+当前会话立即启用请运行：
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now krdp-audio-relayd.service
+```
+
+重启 PipeWire 或重新登录后虚拟 sink 生效。GitHub 下载困难时可先把 Release `.deb` 放到
+`contrib/arch/`（保持同名），makepkg 会直接使用并校验 sha256。若之前运行过 `install-linux.sh`，
+先移除 `~/.local/bin/krdp-audio-relay*`、`~/.config/systemd/user/krdp-audio-relayd.service`、
+`~/.config/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`、`~/.config/autostart/krdp-audio-relay-*`
+与 `~/.local/share/applications/org.aeroscis.krdpaudio.*` 及对应图标，避免用户级文件覆盖系统包内容。
+
+依赖：`glibc libgcc libpulse cairo fontconfig glib2 graphene gtk4 harfbuzz pango systemd`；
+可选（推荐）：`pipewire`、`pipewire-pulse`（或 `pulseaudio`）。
 
 ### 手动运行（不安装）
 

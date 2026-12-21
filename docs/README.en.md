@@ -73,6 +73,7 @@ contrib/applications/               .desktop entries for both GUIs (icons / wind
 contrib/icons/                      sender/receiver PNG + SVG icons
 contrib/install-linux.sh            one-shot per-user Linux install script
 contrib/build-deb.sh                Debian/Ubuntu .deb packaging script (templates in contrib/debian/, output in dist/)
+contrib/arch/PKGBUILD               Arch Linux binary package recipe (krdp-audio-relay-bin, repackages the release .deb)
 contrib/build-windows.bat           Windows receiver GUI release build script
 contrib/windows/installer.iss       Windows installer (Inno Setup) script
 LICENSE-MIT / LICENSE-APACHE        license texts (MIT OR Apache-2.0)
@@ -169,8 +170,37 @@ distributions without it (e.g. Arch). Package contents:
 * `/usr/share/doc/krdp-audio-relay/`: Chinese/English READMEs, copyright, `LICENSE-MIT`, `LICENSE-APACHE`
 
 Depends: `libc6, libpulse0, libgtk-4-1`; Recommends: `pipewire, pipewire-pulse | pulseaudio, systemd`.
-Uninstall with `sudo apt remove krdp-audio-relay`. Arch and other non-Debian users can keep using the
-per-user `install-linux.sh` above.
+Uninstall with `sudo apt remove krdp-audio-relay`. Arch users should use the PKGBUILD in the next
+section; other non-Debian users can keep using the per-user `install-linux.sh` above.
+
+### Arch Linux (PKGBUILD, system-wide install via pacman)
+
+```bash
+cd contrib/arch
+makepkg -si                       # downloads the matching release .deb, builds and installs
+```
+
+`contrib/arch/PKGBUILD` extracts the GitHub release `krdp-audio-relay_<version>_amd64.deb` and repackages
+it as the Arch package `krdp-audio-relay-bin` (x86_64; `-bin` marks a repackage of prebuilt binaries),
+with files, dependencies and removal tracked by pacman (`sudo pacman -R krdp-audio-relay-bin`). The install script runs
+`systemctl --global enable krdp-audio-relayd.service` (same as the `.deb` postinst); to start it right away
+in the current session run:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now krdp-audio-relayd.service
+```
+
+Restart PipeWire or log out and back in to load the virtual sink. If GitHub is unreachable, place the
+release `.deb` in `contrib/arch/` (same filename) and makepkg will use it after verifying sha256. If you
+previously ran `install-linux.sh`, remove `~/.local/bin/krdp-audio-relay*`,
+`~/.config/systemd/user/krdp-audio-relayd.service`,
+`~/.config/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`, `~/.config/autostart/krdp-audio-relay-*`
+and `~/.local/share/applications/org.aeroscis.krdpaudio.*` (plus the matching icons) first so the
+per-user files do not shadow the package files.
+
+Depends: `glibc libgcc libpulse cairo fontconfig glib2 graphene gtk4 harfbuzz pango systemd`;
+optional (recommended): `pipewire`, `pipewire-pulse` (or `pulseaudio`).
 
 ### Manual run (without installing)
 

@@ -39,6 +39,25 @@ Installs `/usr/bin/` binaries, `/usr/lib/systemd/user/krdp-audio-relayd.service`
 `/etc/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`, desktop entries, `/etc/xdg/autostart/` entries,
 icons and docs. Remove with `sudo apt remove krdp-audio-relay`.
 
+### Linux (Arch, system-wide PKGBUILD install)
+
+```bash
+cd contrib/arch
+makepkg -si
+```
+
+The PKGBUILD reuses the GitHub release `.deb` and repackages it as `krdp-audio-relay-bin` (x86_64; `-bin`
+marks a repackage of prebuilt binaries), with files and removal tracked by pacman
+(`sudo pacman -R krdp-audio-relay-bin`); it enables
+`krdp-audio-relayd.service` globally via `systemctl --global enable`. In the current session run
+`systemctl --user daemon-reload && systemctl --user enable --now krdp-audio-relayd.service`, then restart
+PipeWire or log in again. If you previously used `install-linux.sh`, first delete
+`~/.local/bin/krdp-audio-relay*`, `~/.config/systemd/user/krdp-audio-relayd.service`,
+`~/.config/pipewire/pipewire.conf.d/50-krdp-audio-relay.conf`,
+`~/.config/autostart/krdp-audio-relay-*.desktop` and
+`~/.local/share/applications/org.aeroscis.krdpaudio.*` (plus the matching icons). If GitHub is
+unreachable, put the release `.deb` in `contrib/arch/` (sha256 is still verified).
+
 ### Windows (receiver only)
 
 Every GitHub Release ships two packages:
@@ -56,12 +75,12 @@ contrib\build-windows.bat
 ## 3. First-time setup (Linux sender)
 
 1. Ensure the virtual sink `krdp_audio_relay` ("KRdp Audio Relay (Remote)") exists. The installer / `.deb`
-   ships a PipeWire drop-in; restart PipeWire or log in again. To load it temporarily:
+   / Arch package ships a PipeWire drop-in; restart PipeWire or log in again. To load it temporarily:
    ```bash
    pactl load-module module-null-sink sink_name=krdp_audio_relay \
      sink_properties="device.description=KRdp_Audio_Relay_(Remote)"
    ```
-2. Start the sender daemon (the installer enables the systemd user service):
+2. Start the sender daemon (the installer / `.deb` / Arch package enables the systemd user service):
    ```bash
    systemctl --user enable --now krdp-audio-relayd.service
    # or run directly: ./target/release/krdp-audio-relayd
@@ -105,7 +124,8 @@ Both GUIs have a **gear button** at the top right. The Settings page contains:
     `KrdpAudioRelayReceiver` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
   * Sender config GUI: writes/hides `~/.config/autostart/krdp-audio-relay-send-gui.desktop`.
   * Sender daemon: `systemctl --user enable/disable krdp-audio-relayd.service` (systemd user service). In a
-    development setup without the unit installed, install it first (`contrib/install-linux.sh` or `.deb`).
+    development setup without the unit installed, install it first (`contrib/install-linux.sh`, `.deb` or
+    the Arch package).
 
 Use Back / Close to return to the main page. Every setting has a `?` hover tooltip.
 

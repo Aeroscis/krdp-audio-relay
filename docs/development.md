@@ -80,6 +80,12 @@ cargo test -p krdp-audio-relay-core --release --lib render_throughput -- --ignor
 * **Linux .deb**：`contrib/build-deb.sh` 构建 release 二进制并组装 `/usr/bin`、systemd 用户单元、
   PipeWire drop-in、桌面/自启动入口、图标、文档与许可证；有 `dpkg-deb` 时用它打包，否则 `tar + python3`
   生成 ar 归档。支持 `--skip-build` 与 `DEB_ARCH=`。
+* **Arch Linux**：`contrib/arch/PKGBUILD` 将 Release 的 `.deb` 重新打包为 `krdp-audio-relay-bin`
+  （x86_64，`-bin` 表示二进制重打包），依赖改为 Arch 包名、许可证装到
+  `/usr/share/licenses/krdp-audio-relay-bin/`、`backup` 标记配置文件，
+  `krdp-audio-relay-bin.install` 在安装时 `systemctl --global enable krdp-audio-relayd.service`、卸载前
+  disable；release 二进制已 strip，因此设置 `!strip !debug`。用 `makepkg -si` 安装、
+  `sudo pacman -R krdp-audio-relay-bin` 卸载。
 * **Windows**：`contrib/build-windows.bat` 构建 workspace 与接收端 GUI；发行同时提供便携 zip 和
   `contrib/windows/installer.iss`（Inno Setup）安装包。
 * 两个 GUI 的安装与 autostart 路径：Linux `~/.config/autostart/*.desktop`（禁用写 `Hidden=true`）；
